@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "groups": [
-    { "id": "specwithcode", "name": "SpecWithCode", "description": "Connect, sign-in, website, downloads and updates" },
+    { "id": "specwithcode", "name": "Persi", "description": "Connect, sign-in, website, downloads and updates" },
     { "id": "vskill", "name": "vskill", "description": "verified-skill.com, its API, the skill registry and crawlers" },
     { "id": "specweave", "name": "SpecWeave CLI", "description": "The npm package and the Claude Code plugin" },
     { "id": "dependencies", "name": "Providers", "description": "Third-party services ours run on", "collapsed": true }
@@ -13,7 +13,7 @@
       "name": "Connect relay",
       "description": "Phone and remote access to your machines",
       "dependsOn": ["cloudflare"],
-      "usedBy": ["SpecWithCode on iPhone", "Threads on paired machines", "Fleet updates over Connect"],
+      "usedBy": ["Persi on iPhone", "Threads on paired machines", "Fleet updates over Connect"],
       "checks": [
         { "id": "relay", "name": "Relay", "kind": "json", "url": "https://relay.spec-weave.com/health", "expectTrue": ["ok"] }
       ]
@@ -23,7 +23,7 @@
       "group": "specwithcode",
       "name": "Sign-in",
       "description": "Sign in with Google or Apple",
-      "usedBy": ["Connect sign-in in the desktop app", "SpecWithCode on iPhone"],
+      "usedBy": ["Connect sign-in in the desktop app", "Persi on iPhone"],
       "checks": [
         { "id": "clerk", "name": "Sign-in service", "kind": "json", "url": "https://clerk.spec-weave.com/v1/environment", "expectTrue": ["user_settings.social.oauth_google.enabled", "user_settings.social.oauth_apple.enabled"], "okDetail": "Google and Apple sign-in available" }
       ]
@@ -34,11 +34,11 @@
       "name": "Website and docs",
       "description": "spec-weave.com and its documentation",
       "dependsOn": ["github", "cloudflare"],
-      "usedBy": ["Docs and guides", "SpecWithCode download page", "This status page's links"],
+      "usedBy": ["Docs and guides", "Persi download page", "This status page's links"],
       "checks": [
         { "id": "home", "name": "Home page", "kind": "http", "url": "https://spec-weave.com/", "expect": "SpecWeave" },
         { "id": "docs", "name": "Documentation", "kind": "http", "url": "https://spec-weave.com/docs/overview/introduction/", "expect": "SpecWeave" },
-        { "id": "studio", "name": "SpecWithCode page", "kind": "http", "url": "https://spec-weave.com/code/", "expect": "SpecWithCode" }
+        { "id": "studio", "name": "Persi page", "kind": "http", "url": "https://spec-weave.com/code/", "expect": "Persi" }
       ]
     },
     {
@@ -82,7 +82,7 @@
       "name": "API",
       "description": "The public verified-skill.com API",
       "dependsOn": ["cloudflare"],
-      "usedBy": ["vskill CLI", "Skill Studio", "SpecWithCode skill search"],
+      "usedBy": ["vskill CLI", "Skill Studio", "Persi skill search"],
       "checks": [
         { "id": "skills", "name": "Skill listing", "kind": "json", "url": "https://verified-skill.com/api/v1/skills?limit=1", "expectKey": "skills" },
         { "id": "stats", "name": "Catalog stats", "kind": "json", "url": "https://verified-skill.com/api/v1/stats", "expectKey": "totalSkills" }
@@ -137,7 +137,7 @@
       "group": "dependencies",
       "name": "GitHub",
       "description": "Pages hosting, releases and the plugin marketplace",
-      "usedBy": ["spec-weave.com (GitHub Pages)", "SpecWithCode downloads and updates", "Claude Code plugin", "This status page"],
+      "usedBy": ["spec-weave.com (GitHub Pages)", "Persi downloads and updates", "Claude Code plugin", "This status page"],
       "feed": { "kind": "statuspage", "url": "https://www.githubstatus.com/api/v2/summary.json", "page": "https://www.githubstatus.com", "components": ["Pages", "Git Operations", "API Requests", "Actions", "Packages"] }
     },
     {
@@ -161,7 +161,7 @@
       "group": "dependencies",
       "name": "Claude",
       "description": "Anthropic's API and Claude Code",
-      "usedBy": ["SpecWeave in Claude Code", "SpecWithCode Claude threads"],
+      "usedBy": ["SpecWeave in Claude Code", "Persi Claude threads"],
       "feed": { "kind": "statuspage", "url": "https://status.claude.com/api/v2/summary.json", "page": "https://status.claude.com", "components": ["Claude API (api.anthropic.com)", "Claude Code", "claude.ai"] }
     },
     {
@@ -169,7 +169,7 @@
       "group": "dependencies",
       "name": "OpenAI",
       "description": "Codex and the OpenAI API",
-      "usedBy": ["SpecWeave in Codex", "SpecWithCode Codex threads"],
+      "usedBy": ["SpecWeave in Codex", "Persi Codex threads"],
       "feed": { "kind": "statuspage", "url": "https://status.openai.com/api/v2/summary.json", "page": "https://status.openai.com", "components": ["Responses", "Codex in ChatGPT Desktop", "Login"], "ignoreUnlisted": true }
     }
   ]
