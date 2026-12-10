@@ -19,7 +19,7 @@ async function fetchOnce(url, init = {}) {
   const response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(TIMEOUT_MS), ...init, headers });
   const body = init.method === 'HEAD' || init.discardBody ? '' : await response.text();
   if (init.discardBody) await response.body?.cancel().catch(() => {});
-  return { status: response.status, ok: response.ok, body, ms: Math.round(performance.now() - started) };
+  return { url: response.url, status: response.status, ok: response.ok, body, ms: Math.round(performance.now() - started) };
 }
 
 /** One retry: a single dropped connection from a CI runner is not an outage. */
@@ -70,6 +70,12 @@ async function probe(check) {
     const timing = `${response.ms} ms`;
     switch (check.kind) {
       case 'http':
+        if (check.expectedUrl && response.url !== check.expectedUrl) {
+          return result(check, 'partial_outage', 'Redirect reached an unexpected destination', response.ms);
+        }
+        if (check.expectedUrl && response.status !== 200) {
+          return result(check, 'partial_outage', 'Expected destination did not return HTTP 200', response.ms);
+        }
         if (check.expect && !response.body.includes(check.expect)) return result(check, 'partial_outage', 'Page loaded without its expected content', response.ms);
         return result(check, slow ? 'degraded' : 'operational', slow ? `Slow response (${timing})` : `Responding in ${timing}`, response.ms);
       case 'download':

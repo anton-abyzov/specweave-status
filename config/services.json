@@ -8,10 +8,115 @@
   ],
   "services": [
     {
+      "id": "persi-home",
+      "group": "specwithcode",
+      "name": "Persi · persi.dev",
+      "description": "https://persi.dev/",
+      "usedBy": ["Visitors to persi.dev"],
+      "dependsOn": [
+        "github",
+        "cloudflare"
+      ],
+      "checks": [
+        {
+          "id": "public",
+          "name": "Persi · persi.dev",
+          "kind": "http",
+          "url": "https://persi.dev/",
+          "expect": "SpecWithCode",
+          "expectedUrl": "https://spec-weave.com/code/"
+        }
+      ]
+    },
+    {
+      "id": "specwithcode-home",
+      "group": "specwithcode",
+      "name": "SpecWithCode · specwithcode.com",
+      "description": "https://specwithcode.com/",
+      "usedBy": ["Visitors to specwithcode.com"],
+      "dependsOn": [
+        "github",
+        "cloudflare"
+      ],
+      "checks": [
+        {
+          "id": "public",
+          "name": "SpecWithCode · specwithcode.com",
+          "kind": "http",
+          "url": "https://specwithcode.com/",
+          "expect": "SpecWithCode",
+          "expectedUrl": "https://spec-weave.com/code/"
+        }
+      ]
+    },
+    {
+      "id": "persi-docs",
+      "group": "specwithcode",
+      "name": "Documentation via SpecWithCode",
+      "description": "https://specwithcode.com/docs/overview/introduction/",
+      "usedBy": ["Documentation readers"],
+      "dependsOn": [
+        "github",
+        "cloudflare"
+      ],
+      "checks": [
+        {
+          "id": "public",
+          "name": "Documentation via SpecWithCode",
+          "kind": "http",
+          "url": "https://specwithcode.com/docs/overview/introduction/",
+          "expect": "docs-doc-id-overview/introduction",
+          "expectedUrl": "https://spec-weave.com/docs/overview/introduction/"
+        }
+      ]
+    },
+    {
+      "id": "persi-download",
+      "group": "specwithcode",
+      "name": "Persi download page",
+      "description": "https://specwithcode.com/download",
+      "usedBy": ["Desktop app downloads"],
+      "dependsOn": [
+        "github",
+        "cloudflare"
+      ],
+      "checks": [
+        {
+          "id": "public",
+          "name": "Persi download page",
+          "kind": "http",
+          "url": "https://specwithcode.com/download",
+          "expect": "Download",
+          "expectedUrl": "https://spec-weave.com/code/download/"
+        }
+      ]
+    },
+    {
+      "id": "persi-install",
+      "group": "specwithcode",
+      "name": "Persi install script",
+      "description": "https://persi.dev/install.sh",
+      "usedBy": ["Command-line installs"],
+      "dependsOn": [
+        "github",
+        "cloudflare"
+      ],
+      "checks": [
+        {
+          "id": "public",
+          "name": "Persi install script",
+          "kind": "http",
+          "url": "https://persi.dev/install.sh",
+          "expect": "#!/bin/sh",
+          "expectedUrl": "https://spec-weave.com/code/install.sh"
+        }
+      ]
+    },
+    {
       "id": "connect",
       "group": "specwithcode",
-      "name": "Connect relay",
-      "description": "Phone and remote access to your machines",
+      "name": "Relay reachability",
+      "description": "Public relay health endpoint. Individual environment connections can fail independently.",
       "dependsOn": ["cloudflare"],
       "usedBy": ["Persi on iPhone", "Threads on paired machines", "Fleet updates over Connect"],
       "checks": [
