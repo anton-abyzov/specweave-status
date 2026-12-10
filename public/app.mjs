@@ -142,6 +142,7 @@ function serviceRow(definition, service, history, incidents, now, servicesById) 
       ? el(
           'div',
           { class: 'panel', id: panelId },
+          service?.detail && definition.description ? el('p', {}, definition.description) : null,
           el('ul', {}, (service?.components ?? []).map((c) =>
             el('li', {}, el('div', {}, el('div', {}, c.name), c.detail ? el('div', { class: 'component-detail' }, c.detail) : null), chip(c.level)),
           )),

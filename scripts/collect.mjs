@@ -70,7 +70,10 @@ async function probe(check) {
     const timing = `${response.ms} ms`;
     switch (check.kind) {
       case 'http':
-        if (check.expectedUrl && (response.url !== check.expectedUrl || response.status !== 200)) {
+        if (check.expectedUrl && response.url !== check.expectedUrl) {
+          return result(check, 'partial_outage', 'Redirect reached an unexpected destination', response.ms);
+        }
+        if (check.expectedUrl && response.status !== 200) {
           return result(check, 'partial_outage', 'Expected destination did not return HTTP 200', response.ms);
         }
         if (check.expect && !response.body.includes(check.expect)) return result(check, 'partial_outage', 'Page loaded without its expected content', response.ms);
