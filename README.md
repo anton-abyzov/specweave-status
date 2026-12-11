@@ -1,6 +1,6 @@
 # SpecWeave Status
 
-Source of [status.spec-weave.com](https://status.spec-weave.com): live status of Persi, formerly SpecWithCode (Connect relay, sign-in, website and docs, downloads, updates), vskill (verified-skill.com, its API, the skill registry, crawl workers), the SpecWeave CLI (npm package, Claude Code plugin), and the providers they run on (GitHub, Cloudflare, npm, Claude, OpenAI).
+Source of [status.spec-weave.com](https://status.spec-weave.com): live status of [Persi](https://persi.dev/) (Connect relay, sign-in, website and docs, downloads, updates), vskill (verified-skill.com, its API, the skill registry, crawl workers), the SpecWeave CLI (npm package, Claude Code plugin), and the providers they run on (GitHub, Cloudflare, npm, Claude, OpenAI).
 
 - `config/services.json`: groups, services, their checks or upstream status feeds, and what depends on each.
 - Crawl worker health URLs come from the `CRAWL_WORKER_URLS` repo secret (comma-separated), so the public config and page never show their addresses.
