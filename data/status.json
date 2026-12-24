@@ -1,35 +1,35 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-24T15:52:44.309Z",
-  "level": "partial_outage",
+  "generatedAt": "2026-12-24T15:58:12.234Z",
+  "level": "degraded",
   "services": [
     {
       "id": "persi-home",
       "name": "Persi · persi.dev",
-      "level": "partial_outage",
-      "detail": "Persi · persi.dev: Redirect reached an unexpected destination",
+      "level": "operational",
+      "detail": "Responding in 242 ms",
       "components": [
         {
           "id": "public",
           "name": "Persi · persi.dev",
-          "level": "partial_outage",
-          "detail": "Redirect reached an unexpected destination",
-          "ms": 141
+          "level": "operational",
+          "detail": "Responding in 242 ms",
+          "ms": 242
         }
       ]
     },
     {
       "id": "specwithcode-home",
       "name": "SpecWithCode · specwithcode.com",
-      "level": "partial_outage",
-      "detail": "SpecWithCode · specwithcode.com: Redirect reached an unexpected destination",
+      "level": "operational",
+      "detail": "Responding in 481 ms",
       "components": [
         {
           "id": "public",
           "name": "SpecWithCode · specwithcode.com",
-          "level": "partial_outage",
-          "detail": "Redirect reached an unexpected destination",
-          "ms": 454
+          "level": "operational",
+          "detail": "Responding in 481 ms",
+          "ms": 481
         }
       ]
     },
@@ -37,44 +37,44 @@
       "id": "persi-docs",
       "name": "Documentation via SpecWithCode",
       "level": "operational",
-      "detail": "Responding in 553 ms",
+      "detail": "Responding in 322 ms",
       "components": [
         {
           "id": "public",
           "name": "Documentation via SpecWithCode",
           "level": "operational",
-          "detail": "Responding in 553 ms",
-          "ms": 553
+          "detail": "Responding in 322 ms",
+          "ms": 322
         }
       ]
     },
     {
       "id": "persi-download",
       "name": "Persi download page",
-      "level": "partial_outage",
-      "detail": "Persi download page: Redirect reached an unexpected destination",
+      "level": "operational",
+      "detail": "Responding in 477 ms",
       "components": [
         {
           "id": "public",
           "name": "Persi download page",
-          "level": "partial_outage",
-          "detail": "Redirect reached an unexpected destination",
-          "ms": 144
+          "level": "operational",
+          "detail": "Responding in 477 ms",
+          "ms": 477
         }
       ]
     },
     {
       "id": "persi-install",
       "name": "Persi install script",
-      "level": "partial_outage",
-      "detail": "Persi install script: Redirect reached an unexpected destination",
+      "level": "operational",
+      "detail": "Responding in 186 ms",
       "components": [
         {
           "id": "public",
           "name": "Persi install script",
-          "level": "partial_outage",
-          "detail": "Redirect reached an unexpected destination",
-          "ms": 289
+          "level": "operational",
+          "detail": "Responding in 186 ms",
+          "ms": 186
         }
       ]
     },
@@ -82,14 +82,14 @@
       "id": "connect",
       "name": "Relay reachability",
       "level": "operational",
-      "detail": "Responding in 687 ms",
+      "detail": "Responding in 186 ms",
       "components": [
         {
           "id": "relay",
           "name": "Relay",
           "level": "operational",
-          "detail": "Responding in 687 ms",
-          "ms": 687
+          "detail": "Responding in 186 ms",
+          "ms": 186
         }
       ]
     },
@@ -104,7 +104,7 @@
           "name": "Sign-in service",
           "level": "operational",
           "detail": "Google and Apple sign-in available",
-          "ms": 260
+          "ms": 258
         }
       ]
     },
@@ -118,22 +118,22 @@
           "id": "home",
           "name": "Home page",
           "level": "operational",
-          "detail": "Responding in 319 ms",
-          "ms": 319
+          "detail": "Responding in 212 ms",
+          "ms": 212
         },
         {
           "id": "docs",
           "name": "Documentation",
           "level": "operational",
-          "detail": "Responding in 436 ms",
-          "ms": 436
+          "detail": "Responding in 184 ms",
+          "ms": 184
         },
         {
           "id": "studio",
           "name": "Persi page",
           "level": "operational",
-          "detail": "Responding in 287 ms",
-          "ms": 287
+          "detail": "Responding in 495 ms",
+          "ms": 495
         }
       ]
     },
@@ -148,14 +148,14 @@
           "name": "Latest release",
           "level": "operational",
           "detail": "v1.3.30, published December 24, 2026",
-          "ms": 737
+          "ms": 715
         },
         {
           "id": "dmg",
           "name": "macOS installer (Apple silicon)",
           "level": "operational",
           "detail": "Download available",
-          "ms": 605
+          "ms": 629
         }
       ]
     },
@@ -169,15 +169,15 @@
           "id": "mac-feed",
           "name": "macOS update feed",
           "level": "operational",
-          "detail": "Responding in 691 ms",
-          "ms": 691
+          "detail": "Responding in 464 ms",
+          "ms": 464
         },
         {
           "id": "service-feed",
           "name": "Service update manifest",
           "level": "operational",
           "detail": "Version 1.3.30",
-          "ms": 628
+          "ms": 480
         }
       ]
     },
@@ -185,14 +185,14 @@
       "id": "vskill-platform",
       "name": "verified-skill.com",
       "level": "operational",
-      "detail": "Responding in 2315 ms",
+      "detail": "Responding in 424 ms",
       "components": [
         {
           "id": "home",
           "name": "Home page",
           "level": "operational",
-          "detail": "Responding in 2315 ms",
-          "ms": 2315
+          "detail": "Responding in 424 ms",
+          "ms": 424
         }
       ]
     },
@@ -206,15 +206,15 @@
           "id": "skills",
           "name": "Skill listing",
           "level": "operational",
-          "detail": "Responding in 2473 ms",
-          "ms": 2473
+          "detail": "Responding in 369 ms",
+          "ms": 369
         },
         {
           "id": "stats",
           "name": "Catalog stats",
           "level": "operational",
-          "detail": "Responding in 2229 ms",
-          "ms": 2229
+          "detail": "Responding in 260 ms",
+          "ms": 260
         }
       ]
     },
@@ -228,15 +228,15 @@
           "id": "lookup",
           "name": "Skill lookup",
           "level": "operational",
-          "detail": "Responding in 2413 ms",
-          "ms": 2413
+          "detail": "Responding in 361 ms",
+          "ms": 361
         },
         {
           "id": "search",
           "name": "Search",
           "level": "operational",
-          "detail": "Responding in 3672 ms",
-          "ms": 3672
+          "detail": "Responding in 1471 ms",
+          "ms": 1471
         }
       ]
     },
@@ -251,7 +251,7 @@
           "name": "Workers",
           "level": "degraded",
           "detail": "2 of 3 running",
-          "ms": 63
+          "ms": 48
         }
       ]
     },
@@ -266,7 +266,7 @@
           "name": "Latest version published",
           "level": "operational",
           "detail": "specweave@3.2.14",
-          "ms": 382
+          "ms": 282
         }
       ]
     },
@@ -281,7 +281,7 @@
           "name": "Marketplace manifest",
           "level": "operational",
           "detail": "Version 3.2.14",
-          "ms": 373
+          "ms": 217
         }
       ]
     },
