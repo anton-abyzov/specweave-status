@@ -1161,7 +1161,7 @@
       "stage": "identified",
       "origin": "probe",
       "startedAt": "2026-11-14T06:11:42.144Z",
-      "updatedAt": "2026-12-28T06:44:09.938Z",
+      "updatedAt": "2026-12-28T06:47:06.732Z",
       "resolvedAt": null,
       "url": null
     },
@@ -1504,26 +1504,40 @@
     {
       "id": "probe:persi-home:1796886016217",
       "serviceId": "persi-home",
-      "title": "Persi · persi.dev: Persi · persi.dev: Redirect reached an unexpected destination",
-      "level": "partial_outage",
+      "title": "Monitoring error, service was up: the Website check expected an old address",
+      "level": "operational",
       "stage": "resolved",
       "origin": "probe",
       "startedAt": "2026-12-10T06:42:04.671Z",
       "updatedAt": "2026-12-24T15:59:11.207Z",
       "resolvedAt": "2026-12-24T15:59:11.207Z",
-      "url": null
+      "url": null,
+      "corrected": "monitoring-error"
     },
     {
       "id": "probe:persi-install:1796886016217",
       "serviceId": "persi-install",
-      "title": "Persi install script: Persi install script: HTTP 404",
+      "title": "Install script: HTTP 404",
       "level": "major_outage",
       "stage": "resolved",
       "origin": "probe",
       "startedAt": "2026-12-10T06:42:04.671Z",
-      "updatedAt": "2026-12-24T15:59:11.207Z",
-      "resolvedAt": "2026-12-24T15:59:11.207Z",
-      "url": null
+      "updatedAt": "2026-12-18T16:43:03.113Z",
+      "resolvedAt": "2026-12-18T16:43:03.113Z",
+      "url": null,
+      "updates": [
+        {
+          "at": "2026-12-10T06:42:04.671Z",
+          "stage": "identified",
+          "body": "https://persi.dev/install.sh returned HTTP 404 from the day persi.dev went live. The one-line install command failed. The download page and the installers on it were not affected."
+        },
+        {
+          "at": "2026-12-18T16:43:03.113Z",
+          "stage": "resolved",
+          "body": "The script answered again on December 18, 2026, after about 8.4 days. Nobody was told at the time, because this page sent no alert; it now opens an issue for every incident. The check kept failing until December 24 for another reason, a monitoring error: it expected an old address while the script was up."
+        }
+      ],
+      "corrected": "kept"
     },
     {
       "id": "cloudflare:xgmf2gi54roi",
@@ -1550,28 +1564,30 @@
       "url": "https://stspg.io/63dlnl09zxzw"
     },
     {
-      "id": "probe:specwithcode-home:1796946805689",
-      "serviceId": "specwithcode-home",
-      "title": "SpecWithCode · specwithcode.com: SpecWithCode · specwithcode.com: Redirect reached an unexpected destination",
-      "level": "partial_outage",
+      "id": "probe:old-address:1796946805689",
+      "serviceId": "old-address",
+      "title": "Monitoring error, service was up: the Old address redirect check expected an old address",
+      "level": "operational",
       "stage": "resolved",
       "origin": "probe",
       "startedAt": "2026-12-10T23:43:14.618Z",
       "updatedAt": "2026-12-24T15:59:11.207Z",
       "resolvedAt": "2026-12-24T15:59:11.207Z",
-      "url": null
+      "url": null,
+      "corrected": "monitoring-error"
     },
     {
       "id": "probe:persi-download:1796946805689",
       "serviceId": "persi-download",
-      "title": "Persi download page: Persi download page: Redirect reached an unexpected destination",
-      "level": "partial_outage",
+      "title": "Monitoring error, service was up: the Download page check expected an old address",
+      "level": "operational",
       "stage": "resolved",
       "origin": "probe",
       "startedAt": "2026-12-10T23:43:14.618Z",
       "updatedAt": "2026-12-24T15:59:11.207Z",
       "resolvedAt": "2026-12-24T15:59:11.207Z",
-      "url": null
+      "url": null,
+      "corrected": "monitoring-error"
     },
     {
       "id": "claude:ny2cxjf1b0hr",
@@ -1776,6 +1792,18 @@
       "updatedAt": "2026-12-27T13:23:38.015Z",
       "resolvedAt": "2026-12-27T13:23:38.015Z",
       "url": "https://stspg.io/228ghwd6fym2"
+    },
+    {
+      "id": "cloudflare:0ocqieaifg7h",
+      "serviceId": "cloudflare",
+      "title": "Changes to Cloudflare Workers are not producing Event Subscription events",
+      "level": "degraded",
+      "stage": "identified",
+      "origin": "upstream",
+      "startedAt": "2026-11-10T01:53:58.905Z",
+      "updatedAt": "2026-11-11T05:05:06.331Z",
+      "resolvedAt": null,
+      "url": "https://www.cloudflarestatus.com/incidents/0ocqieaifg7h"
     }
   ]
 }
