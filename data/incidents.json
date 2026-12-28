@@ -1161,7 +1161,7 @@
       "stage": "identified",
       "origin": "probe",
       "startedAt": "2026-11-14T06:11:42.144Z",
-      "updatedAt": "2026-12-28T12:55:49.372Z",
+      "updatedAt": "2026-12-28T13:06:36.207Z",
       "resolvedAt": null,
       "url": null
     },
@@ -1806,52 +1806,37 @@
       "url": "https://www.cloudflarestatus.com/incidents/0ocqieaifg7h"
     },
     {
-      "id": "probe:persi-install:1798445433517",
+      "id": "release:v1.3.46",
+      "release": "v1.3.46",
       "serviceId": "persi-install",
-      "title": "Install scripts: Release signature (SHA256SUMS.asc): Missing from the release: v1.3.46 was published 2 hr ago",
-      "level": "major_outage",
+      "title": "v1.3.46 is not out for every platform yet",
+      "level": "degraded",
       "stage": "identified",
-      "origin": "probe",
-      "startedAt": "2026-12-28T07:52:54.763Z",
-      "updatedAt": "2026-12-28T12:55:49.372Z",
+      "origin": "release",
+      "url": null,
       "resolvedAt": null,
-      "url": null
-    },
-    {
-      "id": "probe:downloads-windows:1798445433517",
-      "serviceId": "downloads-windows",
-      "title": "Windows download: Windows installer (x64): Missing from the release: v1.3.46 was published 2 hr ago",
-      "level": "major_outage",
-      "stage": "identified",
-      "origin": "probe",
+      "serviceIds": [
+        "persi-install",
+        "downloads-windows",
+        "downloads-linux",
+        "updates"
+      ],
       "startedAt": "2026-12-28T07:52:54.763Z",
-      "updatedAt": "2026-12-28T12:55:49.372Z",
-      "resolvedAt": null,
-      "url": null
-    },
-    {
-      "id": "probe:downloads-linux:1798445433517",
-      "serviceId": "downloads-linux",
-      "title": "Linux download: AppImage (x64): Missing from the release: v1.3.46 was published 2 hr ago",
-      "level": "major_outage",
-      "stage": "identified",
-      "origin": "probe",
-      "startedAt": "2026-12-28T07:52:54.763Z",
-      "updatedAt": "2026-12-28T12:55:49.372Z",
-      "resolvedAt": null,
-      "url": null
-    },
-    {
-      "id": "probe:updates:1798445433517",
-      "serviceId": "updates",
-      "title": "Update feeds: Windows update feed: Missing from the release: v1.3.46 was published 2 hr ago",
-      "level": "major_outage",
-      "stage": "identified",
-      "origin": "probe",
-      "startedAt": "2026-12-28T07:52:54.763Z",
-      "updatedAt": "2026-12-28T12:55:49.372Z",
-      "resolvedAt": null,
-      "url": null
+      "updatedAt": "2026-12-28T13:06:36.207Z",
+      "updates": [
+        {
+          "at": "2026-12-28T07:52:54.763Z",
+          "stage": "identified",
+          "body": "v1.3.46 was published on December 28, 2026 at 05:50 UTC without its Windows and Linux files. Downloads, install scripts and updates kept serving v1.3.45, so nothing was down. Until 2026-12-28 12:55 UTC this page showed four outages for it. That was wrong: a late release needs attention and is not an outage. The record is corrected and the four alerts are this one."
+        }
+      ],
+      "replaces": [
+        "probe:persi-install:1798445433517",
+        "probe:downloads-windows:1798445433517",
+        "probe:downloads-linux:1798445433517",
+        "probe:updates:1798445433517"
+      ],
+      "clear": 0
     },
     {
       "id": "written:2026-12-28-test-of-the-status-page-incident-process",
