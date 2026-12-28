@@ -97,12 +97,14 @@ export function createProber({
 
   /** The newest finished run of a scheduled workflow: green and recent is operational. */
   async function probeWorkflow(check) {
-    const response = await fetchWithRetry(`https://api.github.com/repos/${check.repo}/actions/workflows/${check.workflow}/runs?status=completed&per_page=1`);
+    const response = await fetchWithRetry(`https://api.github.com/repos/${check.repo}/actions/workflows/${check.workflow}/runs?branch=main&status=completed&per_page=1`);
     if (!response.ok) return result(check, 'unknown', `Run history unavailable (HTTP ${response.status})`, response.ms);
     const run = JSON.parse(response.body).workflow_runs?.[0];
     if (!run) return result(check, 'unknown', 'No run yet', response.ms);
     const age = now() - Date.parse(run.updated_at);
     if (!Number.isFinite(age)) return result(check, 'unknown', 'Run history has no date', response.ms);
+    // A run that was cancelled or skipped says nothing about the install.
+    if (run.conclusion === 'cancelled' || run.conclusion === 'skipped') return result(check, 'unknown', `Last run was ${run.conclusion} ${ago(age)}`, response.ms);
     if (run.conclusion !== 'success') return result(check, 'partial_outage', `Last run failed ${ago(age)}`, response.ms);
     if (age > (check.maxAgeHours ?? 36) * 3600000) return result(check, 'unknown', `Last run was ${ago(age)}`, response.ms);
     return result(check, 'operational', `Passed ${ago(age)}`, response.ms);
