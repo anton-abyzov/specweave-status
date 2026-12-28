@@ -8,6 +8,10 @@
 //    checks no longer count against uptime and say what they were.
 // 3. The install script really did return HTTP 404 from December 10 to
 //    December 18, 2026. That outage stays, with a written note.
+// 4. On December 28, 2026 release v1.3.46 was published without its Windows
+//    and Linux files. Downloads, install scripts and update feeds kept serving
+//    v1.3.45, but four rows read Outage. Those checks now count as a late
+//    release, and the four incidents are one.
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
@@ -30,6 +34,15 @@ const INSTALL_UPDATES = [
     body: 'The script answered again on December 18, 2026, after about 8.4 days. Nobody was told at the time, because this page sent no alert; it now opens an issue for every incident. The check kept failing until December 24 for another reason, a monitoring error: it expected an old address while the script was up.',
   },
 ];
+
+export const LATE_RELEASE = 'Late release, service was up';
+const LATE = {
+  tag: 'v1.3.46',
+  served: 'v1.3.45',
+  days: ['2026-12-28', '2026-12-29'],
+  services: ['persi-install', 'downloads-windows', 'downloads-linux', 'updates'],
+  note: 'Missing from the release: v1.3.46',
+};
 
 const mergeEntry = (a, b) => {
   if (!a) return b;
@@ -65,6 +78,22 @@ export function correct({ history, incidents }) {
         changed = true;
       }
     }
+    if (LATE.days.includes(date)) {
+      for (const id of LATE.services) {
+        const entry = next[id];
+        const moved = entry?.counts?.major_outage ?? 0;
+        if (!moved || !(entry.notes ?? []).some((note) => note.includes(LATE.note))) continue;
+        const { major_outage: _moved, ...counts } = entry.counts;
+        counts.late = (counts.late ?? 0) + moved;
+        next[id] = {
+          ...entry,
+          counts,
+          corrected: (entry.corrected ?? 0) + moved,
+          notes: [...entry.notes.filter((note) => !note.includes(LATE.note)), `${LATE_RELEASE}: ${LATE.tag} had no Windows or Linux files and ${LATE.served} was served`],
+        };
+        changed = true;
+      }
+    }
     days[date] = next;
   }
 
@@ -92,7 +121,42 @@ export function correct({ history, incidents }) {
     return next;
   });
 
-  return { history: { ...history, days, streaks }, incidents: list, changed };
+  // The four outages of the late release become one record of it.
+  const mistaken = list.filter((i) => i.origin === 'probe' && LATE.services.includes(i.serviceId) && i.title.includes(LATE.note));
+  let merged = list;
+  if (mistaken.length) {
+    changed = true;
+    const id = `release:${LATE.tag}`;
+    const startedAt = mistaken.map((i) => i.startedAt).sort()[0];
+    const updatedAt = mistaken.map((i) => i.updatedAt).sort().at(-1);
+    const existing = list.find((i) => i.id === id);
+    const record = {
+      id,
+      release: LATE.tag,
+      serviceId: LATE.services[0],
+      title: `${LATE.tag} is not out for every platform yet`,
+      level: 'degraded',
+      stage: 'identified',
+      origin: 'release',
+      url: null,
+      resolvedAt: null,
+      ...existing,
+      serviceIds: [...new Set([...(existing?.serviceIds ?? []), ...LATE.services.filter((s) => mistaken.some((i) => i.serviceId === s))])],
+      startedAt,
+      updatedAt: existing?.updatedAt ?? updatedAt,
+      updates: [{
+        at: startedAt,
+        stage: 'identified',
+        body: `${LATE.tag} was published on December 28, 2026 at 05:50 UTC without its Windows and Linux files. Downloads, install scripts and updates kept serving ${LATE.served}, so nothing was down. Until ${updatedAt.slice(0, 16).replace('T', ' ')} UTC this page showed four outages for it. That was wrong: a late release needs attention and is not an outage. The record is corrected and the four alerts are this one.`,
+      }, ...(existing?.updates ?? [])],
+      replaces: mistaken.map((i) => i.id),
+    };
+    merged = [...list.filter((i) => !mistaken.includes(i) && i.id !== id), record];
+    // The rows were up: the streaks that would resolve those incidents no longer apply.
+    for (const service of LATE.services) if (streaks[service] && !['operational', 'pending', 'maintenance'].includes(streaks[service].level)) delete streaks[service];
+  }
+
+  return { history: { ...history, days, streaks }, incidents: merged, changed };
 }
 
 /** What `--check` expects of a corrected record. Returns the list of problems. */
@@ -112,6 +176,7 @@ export function verify({ history, incidents }) {
     if (date < WINDOW[0] || date > WINDOW[1]) continue;
     for (const id of STALE_SERVICES) if (day[id]?.counts?.partial_outage) problems.push(`${date} ${id} still counts the monitoring error`);
   }
+  for (const date of LATE.days) for (const id of LATE.services) if ((history.days?.[date]?.[id]?.notes ?? []).some((note) => note.includes(LATE.note))) problems.push(`${date} ${id} still counts the late release as an outage`);
   if (!history.days?.['2026-12-12']?.['persi-install']?.counts?.major_outage) problems.push('the install script outage left the daily counts');
   return problems;
 }

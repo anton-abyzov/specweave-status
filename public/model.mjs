@@ -182,9 +182,11 @@ export function parseIncidentList(json, feed, serviceId, now) {
 export function dayLevel(counts = {}) {
   // A pending release file counts as a normal day.
   const known = LEVELS.filter((level) => level !== 'unknown' && level !== 'pending' && (counts[level] ?? 0) > 0);
-  if (!known.length) return (counts.pending ?? 0) > 0 ? 'operational' : 'unknown';
+  // So does a late release: an earlier one was serving.
+  const up = (counts.pending ?? 0) + (counts.late ?? 0);
+  if (!known.length) return up > 0 ? 'operational' : 'unknown';
   const worst = rollup(known);
-  const total = known.reduce((sum, level) => sum + counts[level], counts.pending ?? 0);
+  const total = known.reduce((sum, level) => sum + counts[level], up);
   if (!healthy(worst) && counts[worst] === 1 && total > 1) return rollup(['degraded', ...known.filter((l) => l !== worst)]);
   return worst;
 }
@@ -202,12 +204,14 @@ export function record(history, incidents, results, now) {
   const list = [...incidents];
   for (const result of results) {
     const entry = day[result.id] ?? { counts: {}, notes: [] };
-    const counts = { ...entry.counts, [result.level]: (entry.counts[result.level] ?? 0) + 1 };
-    const note = !healthy(result.level) && result.level !== 'unknown' ? result.detail : null;
+    // A late release is counted on its own, as up: an earlier release served the file.
+    const key = result.late && result.probeLevel === undefined ? 'late' : result.level;
+    const counts = { ...entry.counts, [key]: (entry.counts[key] ?? 0) + 1 };
+    const note = key !== 'late' && !healthy(result.level) && result.level !== 'unknown' ? result.detail : null;
     const notes = note && !entry.notes.includes(note) && entry.notes.length < MAX_NOTES ? [...entry.notes, note] : entry.notes;
     day[result.id] = { ...entry, counts, notes };
     // Automatic incidents follow what the probes saw, not a level raised by a written incident.
-    const seen = result.probeLevel ?? result.level;
+    const seen = result.late ? 'operational' : result.probeLevel ?? result.level;
     const seenDetail = result.probeDetail ?? result.detail;
     if (!result.probed || seen === 'unknown') continue;
     const previous = streaks[result.id];
@@ -247,7 +251,7 @@ export function serviceDays(history, id, now) {
     const counts = entry?.counts ?? {};
     const checks = Object.values(counts).reduce((a, b) => a + b, 0);
     const unknown = counts.unknown ?? 0;
-    const failures = checks - (counts.operational ?? 0) - (counts.maintenance ?? 0) - (counts.pending ?? 0) - unknown;
+    const failures = checks - (counts.operational ?? 0) - (counts.maintenance ?? 0) - (counts.pending ?? 0) - (counts.late ?? 0) - unknown;
     return { date, level: dayLevel(counts), checks, failures, unknown, corrected: entry?.corrected ?? 0, notes: entry?.notes ?? [] };
   });
 }
@@ -262,6 +266,8 @@ export function uptime(history, id, now, days = HISTORY_DAYS) {
       known += counts[level] ?? 0;
       if (healthy(level)) good += counts[level] ?? 0;
     }
+    known += counts.late ?? 0;
+    good += counts.late ?? 0;
   }
   return known === 0 ? null : Math.round((good / known) * 10000) / 100;
 }

@@ -6,10 +6,12 @@ import { createProber, fold, RETRY_WAIT_MS, SLOW_MS } from '../scripts/collect.m
 import { PENDING_MS, assetState, dayLevel, emptyHistory, parseIncidentList, record, uptime } from '../public/model.mjs';
 
 const NOW = Date.parse('2026-12-28T06:00:00Z');
-const reply = (status, body = '', url = null) => (requested) => ({
+const reply = (status, body = '', url = null) => (requested, init) => ({
+  // A request that does not follow redirects sees the first hop instead of the file.
+  ...(init?.redirect === 'manual' && url ? { headers: new Headers({ location: url }) } : {}),
   url: url ?? requested,
-  status,
-  ok: status >= 200 && status < 300,
+  status: init?.redirect === 'manual' && url && status < 300 ? 302 : status,
+  ok: status >= 200 && status < 300 && !(init?.redirect === 'manual' && url),
   text: async () => (typeof body === 'string' ? body : JSON.stringify(body)),
   body: { cancel: async () => {} },
 });
@@ -25,7 +27,7 @@ function prober(routes, { tick = 5, ...options } = {}) {
     if (route === undefined) throw new Error(`unexpected request ${url}`);
     const answer = Array.isArray(route) ? route.shift() : route;
     if (answer instanceof Error) throw answer;
-    return answer(url);
+    return answer(url, init);
   };
   const instance = createProber({
     fetch,
@@ -79,8 +81,11 @@ test('a slow answer needs attention but is not an outage', async () => {
   assert.match(outcome.detail, /^Slow response/);
 });
 
-test('a file the newest release lacks is pending for two hours, then an outage', async () => {
-  const check = { id: 'windows-feed', name: 'Windows update feed', kind: 'http', url: 'https://example/latest.yml', expect: 'version:', asset: 'latest.yml' };
+const LIST_URL = 'https://api.github.com/repos/acme/app/releases?per_page=30';
+const listed = (...entries) => reply(200, entries.map(([tag_name, assets, extra = {}]) => ({ tag_name, assets: assets.map((name) => ({ name })), ...extra })));
+
+test('a file the newest release lacks is pending for two hours, then a late release', async () => {
+  const check = { id: 'windows-feed', name: 'Windows update feed', kind: 'http', url: 'https://github.com/acme/app/releases/latest/download/latest.yml', expect: 'version:', asset: 'latest.yml' };
   const inside = prober({ [RELEASE_URL]: release(119, ['latest-mac.yml']) }, { releaseRepo: 'acme/app' });
   const pending = await inside.probe(check);
   assert.equal(pending.level, 'pending');
@@ -88,17 +93,120 @@ test('a file the newest release lacks is pending for two hours, then an outage',
   // The feed itself is not requested while it is pending.
   assert.deepEqual(inside.calls.map((c) => c.url), [RELEASE_URL]);
 
-  const past = prober({ [RELEASE_URL]: release(121, ['latest-mac.yml']) }, { releaseRepo: 'acme/app' });
-  const missing = await past.probe(check);
-  assert.equal(missing.level, 'major_outage');
-  assert.match(missing.detail, /^Missing from the release/);
+  // Past the limit the updater's fallback decides: the newest stable release that has the feed.
+  const earlier = 'https://github.com/acme/app/releases/download/v1.3.45/latest.yml';
+  const list = () => listed(['v1.3.47-beta.1', ['latest.yml'], { prerelease: true }], ['v1.3.46', ['latest-mac.yml']], ['v1.3.45', ['latest.yml']], ['v1.3.44', ['latest.yml']]);
+  const past = prober({ [RELEASE_URL]: release(121, ['latest-mac.yml']), [LIST_URL]: list(), [earlier]: reply(200, 'version: 1.3.45') }, { releaseRepo: 'acme/app' });
+  const late = await past.probe(check);
+  assert.deepEqual([late.level, late.detail, late.late, late.lateRelease], ['degraded', 'Serving v1.3.45: v1.3.46 does not have this file yet', true, 'v1.3.46']);
+  assert.equal(past.calls.some((c) => c.url === check.url), false);
 
-  const attached = prober({ [RELEASE_URL]: release(500, ['latest.yml']), 'https://example/latest.yml': reply(200, 'version: 1.3.46') }, { releaseRepo: 'acme/app' });
+  // No release has the feed, or the earlier one does not answer: that is an outage.
+  const none = prober({ [RELEASE_URL]: release(121, ['latest-mac.yml']), [LIST_URL]: listed(['v1.3.46', ['latest-mac.yml']]) }, { releaseRepo: 'acme/app' });
+  const gone = await none.probe(check);
+  assert.deepEqual([gone.level, gone.late], ['major_outage', undefined]);
+  assert.match(gone.detail, /^No release serves this file: v1\.3\.46 was published 2 hr ago$/);
+  const broken = prober({ [RELEASE_URL]: release(121, ['latest-mac.yml']), [LIST_URL]: list(), [earlier]: reply(404) }, { releaseRepo: 'acme/app' });
+  assert.deepEqual([(await broken.probe(check)).level, (await broken.probe(check)).late], ['major_outage', undefined]);
+  const unread = prober({ [RELEASE_URL]: release(121, ['latest-mac.yml']), [LIST_URL]: [reply(403), reply(403)] }, { releaseRepo: 'acme/app' });
+  assert.equal((await unread.probe(check)).level, 'major_outage');
+
+  const attached = prober({ [RELEASE_URL]: release(500, ['latest.yml']), [check.url]: reply(200, 'version: 1.3.46') }, { releaseRepo: 'acme/app' });
   assert.equal((await attached.probe(check)).level, 'operational');
 
   // When the release cannot be read, the file's own address decides.
-  const blind = prober({ [RELEASE_URL]: [reply(403), reply(403)], 'https://example/latest.yml': reply(200, 'version: 1.3.46') }, { releaseRepo: 'acme/app' });
+  const blind = prober({ [RELEASE_URL]: [reply(403), reply(403)], [check.url]: reply(200, 'version: 1.3.46') }, { releaseRepo: 'acme/app' });
   assert.equal((await blind.probe(check)).level, 'operational');
+});
+
+test('a late installer reads the release its download address serves', async () => {
+  const check = { id: 'x64', name: 'Windows installer (x64)', kind: 'download', url: 'https://persi.example/download/Persi-x64.exe', asset: 'Persi-x64.exe' };
+  const list = () => listed(['v1.3.47-beta.1', ['Persi-x64.exe'], { prerelease: true }], ['v1.3.46', ['Persi.dmg']], ['v1.3.45', ['Persi-x64.exe', 'Persi-arm64.exe']]);
+  const routes = (served, status = 200) => ({ [RELEASE_URL]: release(400, ['Persi.dmg']), [LIST_URL]: list(), [check.url]: reply(status, '', served) });
+  const late = await prober(routes('https://github.com/acme/app/releases/download/v1.3.45/Persi-x64.exe'), { releaseRepo: 'acme/app' }).probe(check);
+  assert.deepEqual([late.level, late.detail, late.late], ['degraded', 'Serving v1.3.45: v1.3.46 does not have this file yet', true]);
+  // The address fails, or does not lead to an earlier release: an outage.
+  assert.deepEqual((({ level, detail, late: l }) => [level, detail, l])(await prober(routes(null, 404), { releaseRepo: 'acme/app' }).probe(check)), ['major_outage', 'HTTP 404', undefined]);
+  assert.equal((await prober(routes('https://persi.example/download/Persi-x64.exe'), { releaseRepo: 'acme/app' }).probe(check)).level, 'major_outage');
+  assert.equal((await prober(routes('https://github.com/acme/app/releases/download/v1.3.46/Persi-x64.exe'), { releaseRepo: 'acme/app' }).probe(check)).level, 'major_outage');
+  assert.equal((await prober(routes('https://github.com/other/app/releases/download/v1.3.45/Persi-x64.exe'), { releaseRepo: 'acme/app' }).probe(check)).level, 'major_outage');
+  // A preview release, another file, or a release that is not in the list does not count as serving.
+  for (const served of ['v1.3.47-beta.1/Persi-x64.exe', 'v1.3.45/Persi-arm64.exe', 'v1.3.45/extra/Persi-x64.exe', 'v1.3.44/Persi-x64.exe']) {
+    assert.equal((await prober(routes(`https://github.com/acme/app/releases/download/${served}`), { releaseRepo: 'acme/app' }).probe(check)).level, 'major_outage', served);
+  }
+  // The list cannot be read: the redirect alone decides.
+  const unlisted = { ...routes('https://github.com/acme/app/releases/download/v1.3.45/Persi-x64.exe'), [LIST_URL]: [reply(403), reply(403)] };
+  assert.equal((await prober(unlisted, { releaseRepo: 'acme/app' }).probe(check)).late, true);
+  // The newest release cannot be read: the address decides, and the row says the release is unknown.
+  const blind = await prober({ [RELEASE_URL]: [reply(403), reply(403)], [check.url]: reply(200, '', 'https://github.com/acme/app/releases/download/v1.3.45/Persi-x64.exe') }, { releaseRepo: 'acme/app' }).probe(check);
+  assert.deepEqual([blind.level, blind.late, blind.releaseUnknown], ['operational', undefined, true]);
+});
+
+test('a late release keeps uptime, opens one incident for all its rows and closes it when the files arrive', async () => {
+  // A service is late only when nothing else is wrong with it.
+  const config = { releaseRepo: 'acme/app', services: [
+    { id: 'windows', name: 'Windows download', checks: [{ id: 'x64', name: 'Installer', kind: 'download', url: 'https://persi.example/download/Persi-x64.exe', asset: 'Persi-x64.exe' }] },
+    { id: 'mixed', name: 'Mixed', checks: [{ id: 'x64', name: 'Installer', kind: 'download', url: 'https://persi.example/download/Persi-x64.exe', asset: 'Persi-x64.exe' }, { id: 'page', name: 'Page', kind: 'http', url: 'https://persi.example/' }] },
+  ] };
+  const routes = { [RELEASE_URL]: release(400, ['Persi.dmg']), [LIST_URL]: listed(['v1.3.45', ['Persi-x64.exe']]), 'https://persi.example/download/Persi-x64.exe': reply(200, '', 'https://github.com/acme/app/releases/download/v1.3.45/Persi-x64.exe'), 'https://persi.example/': [reply(503), reply(503)] };
+  const [windows, mixed] = await prober(routes, { releaseRepo: 'acme/app' }).round(config);
+  assert.deepEqual([windows.level, windows.late, windows.lateRelease, windows.detail], ['degraded', true, 'v1.3.46', 'Serving v1.3.45: v1.3.46 does not have this file yet']);
+  assert.equal('late' in windows.components[0], false);
+  assert.deepEqual([mixed.level, mixed.late], ['major_outage', undefined]);
+
+  const row = (id, extra = {}) => ({ id, name: id, level: 'operational', detail: 'ok', components: [], upstream: [], probed: true, ...extra });
+  const late = { level: 'degraded', detail: 'Serving v1.3.45: v1.3.46 does not have this file yet', late: true, lateRelease: 'v1.3.46' };
+  let state = { history: emptyHistory(), incidents: [] };
+  const step = (services, minute) => {
+    const folded = fold({ services, previousIncidents: state.incidents, history: state.history, now: NOW + minute * 60000 });
+    state = { history: folded.history, incidents: folded.incidents };
+    return folded;
+  };
+  const first = step([row('windows', late), row('linux'), row('connect')], 0);
+  assert.deepEqual(first.status.services[0], { id: 'windows', name: 'windows', level: 'degraded', detail: late.detail, components: [] });
+  for (let i = 1; i <= 5; i += 1) step([row('windows', late), row('linux', late), row('connect')], i * 10);
+  // One record for the release, with both rows; no outage record per row.
+  assert.deepEqual(state.incidents.map((i) => [i.id, i.origin, i.level, i.serviceIds, i.title, i.resolvedAt]), [['release:v1.3.46', 'release', 'degraded', ['windows', 'linux'], 'v1.3.46 is not out for every platform yet', null]]);
+  assert.deepEqual(state.history.days['2026-12-28'].windows, { counts: { late: 6 }, notes: [] });
+  assert.equal(uptime(state.history, 'windows', NOW), 100);
+  assert.equal(dayLevel({ late: 6 }), 'operational');
+  assert.equal(dayLevel({ late: 12, major_outage: 1 }), 'degraded');
+
+  // A row that fails outright is not late: the release record stays open and the row gets its own.
+  step([row('windows', { level: 'major_outage', detail: 'HTTP 404' }), row('linux'), row('connect')], 60);
+  step([row('windows', { level: 'major_outage', detail: 'HTTP 404' }), row('linux'), row('connect')], 70);
+  assert.deepEqual(state.incidents.map((i) => [i.origin, i.resolvedAt]), [['release', null], ['probe', null]]);
+  // Up again: the release record closes after two clear rounds, like any other.
+  step([row('windows'), row('linux'), row('connect')], 80);
+  assert.deepEqual(state.incidents.map((i) => [i.origin, Boolean(i.resolvedAt)]), [['release', false], ['probe', false]]);
+  step([row('windows'), row('linux'), row('connect')], 90);
+  assert.deepEqual(state.incidents.map((i) => [i.origin, Boolean(i.resolvedAt)]), [['release', true], ['probe', true]]);
+  // Late again after closing: a new record with its own id, so a new alert.
+  step([row('windows', late), row('linux'), row('connect')], 100);
+  const ids = state.incidents.map((i) => i.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual(state.incidents.filter((i) => i.origin === 'release').map((i) => Boolean(i.resolvedAt)), [true, false]);
+});
+
+test('a late release record stays open while the release cannot be read, and closes when a newer one takes over', () => {
+  const row = (id, extra = {}) => ({ id, name: id, level: 'operational', detail: 'ok', components: [], upstream: [], probed: true, ...extra });
+  const late = (tag) => ({ level: 'degraded', detail: `Serving v1.3.45: ${tag} does not have this file yet`, late: true, lateRelease: tag });
+  let incidents = [];
+  let history = emptyHistory();
+  const step = (services, minute) => { ({ incidents, history } = fold({ services, previousIncidents: incidents, history, now: NOW + minute * 60000 })); };
+  step([row('windows', late('v1.3.46')), row('linux', late('v1.3.46'))], 0);
+  // The release cannot be read for an hour: the download address answers, but nothing is settled.
+  for (let i = 1; i <= 6; i += 1) step([row('windows', { releaseUnknown: true }), row('linux', { releaseUnknown: true })], i * 10);
+  assert.deepEqual(incidents.map((i) => [i.id, i.resolvedAt]), [['release:v1.3.46', null]]);
+  // One clear round, then late again: the count starts over.
+  step([row('windows'), row('linux')], 70);
+  step([row('windows', late('v1.3.46')), row('linux')], 80);
+  step([row('windows'), row('linux')], 90);
+  assert.equal(incidents[0].resolvedAt, null);
+  // v1.3.47 is late too: its record opens and the older one closes.
+  step([row('windows', late('v1.3.47')), row('linux', late('v1.3.47'))], 100);
+  step([row('windows', late('v1.3.47')), row('linux', late('v1.3.47'))], 110);
+  assert.deepEqual(incidents.map((i) => [i.id, Boolean(i.resolvedAt)]), [['release:v1.3.46', true], ['release:v1.3.47', false]]);
 });
 
 test('the two-hour limit is exact and a pending file counts as up', () => {
