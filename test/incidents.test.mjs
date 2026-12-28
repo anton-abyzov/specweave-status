@@ -142,6 +142,12 @@ test('a file that cannot be read keeps its stored copy on the page', () => {
   assert.deepEqual(mergeWritten([probe, stored], [fixed], [stored.id]), [probe, fixed]);
   const folded = fold({ services: [service('signin')], previousIncidents: [stored], history: emptyHistory(), now: Date.parse('2026-12-28T14:30:00Z'), written: [], broken: [stored.id] });
   assert.deepEqual(folded.incidents.map((i) => i.id), [stored.id]);
+  // The outage it declares still shows: level, row and the day's record.
+  assert.deepEqual([folded.status.level, folded.status.services[0].level], ['major_outage', 'major_outage']);
+  assert.deepEqual(folded.history.days['2026-12-28'].signin.counts, { major_outage: 1 });
+  // A stored copy that was already resolved raises nothing.
+  const done = parseIncident(TEXT, FILE, KNOWN);
+  assert.equal(fold({ services: [service('signin')], previousIncidents: [done], history: emptyHistory(), now: Date.parse('2026-12-28T16:00:00Z'), written: [], broken: [done.id] }).status.level, 'operational');
 });
 
 test('checks that fail while a written incident is open keep their own wording', () => {

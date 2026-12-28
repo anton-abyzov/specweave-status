@@ -135,7 +135,7 @@ export function composeUpdate({ existing, incident, title, services, level, stag
   if (!message?.trim()) throw new Error('write a message for the update');
   const heading = `## ${stamp(now)} - ${stage[0].toUpperCase()}${stage.slice(1)}`;
   const short = (name) => name.replace(/^\d{4}-\d{2}-\d{2}-/, '');
-  const isOpen = (name) => !/^##[^\n]*\bresolved\s*$/im.test(existing[name].trimEnd().split(/\r?\n(?=##\s)/).at(-1));
+  const isOpen = (name) => !/^##\s[^\n]*\bresolved\s*$/i.test(existing[name].trimEnd().split(/\r?\n(?=##\s)/).at(-1).split(/\r?\n/)[0]);
   const named = String(incident ?? '').trim().replace(/\.md$/i, '');
   const wanted = `${slugOf(named || title || '')}.md`;
   // Newest first, open ones ahead of resolved ones.

@@ -215,7 +215,10 @@ export function createProber({
 
 /** Folds one round into the stored incidents and history. Pure apart from its inputs. */
 export function fold({ services: probed, previousIncidents, history, now, written = [], broken = [] }) {
-  const services = applyWritten(probed, written);
+  // A file that cannot be read still counts through its stored copy: a typo in an open outage must not show the service as up.
+  const kept = new Set(broken);
+  const active = [...previousIncidents.filter((incident) => incident.origin === 'written' && kept.has(incident.id) && !written.some((w) => w.id === incident.id)), ...written];
+  const services = applyWritten(probed, active);
   // Upstream incidents: keep each one seen; when it leaves the feed it is resolved.
   const at = new Date(now).toISOString();
   const seenUpstream = new Map(services.flatMap((s) => s.upstream).map((i) => [i.id, i]));
