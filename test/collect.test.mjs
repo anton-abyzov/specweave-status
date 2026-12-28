@@ -144,7 +144,7 @@ test('a store that refuses the runner needs attention, never an outage', async (
 
 test('a scheduled workflow row follows its newest finished run', async () => {
   const check = { id: 'run', name: 'Daily run', kind: 'workflow', repo: 'acme/status', workflow: 'linux-install.yml' };
-  const url = 'https://api.github.com/repos/acme/status/actions/workflows/linux-install.yml/runs?status=completed&per_page=1';
+  const url = 'https://api.github.com/repos/acme/status/actions/workflows/linux-install.yml/runs?branch=main&status=completed&per_page=1';
   const run = (conclusion, hoursAgo) => reply(200, { workflow_runs: [{ conclusion, updated_at: new Date(NOW - hoursAgo * 3600000).toISOString() }] });
   assert.equal((await prober({ [url]: run('success', 3) }).probe(check)).level, 'operational');
   assert.equal((await prober({ [url]: run('failure', 3) }).probe(check)).level, 'partial_outage');
@@ -226,8 +226,9 @@ test('a store listing that is gone answers with an empty list and is not passed'
 
 test('a workflow run with no date is not checked, never passed', async () => {
   const check = { id: 'run', name: 'Daily run', kind: 'workflow', repo: 'acme/status', workflow: 'linux-install.yml' };
-  const url = 'https://api.github.com/repos/acme/status/actions/workflows/linux-install.yml/runs?status=completed&per_page=1';
+  const url = 'https://api.github.com/repos/acme/status/actions/workflows/linux-install.yml/runs?branch=main&status=completed&per_page=1';
   assert.equal((await prober({ [url]: reply(200, { workflow_runs: [{ conclusion: 'success' }] }) }).probe(check)).level, 'unknown');
+  assert.equal((await prober({ [url]: reply(200, { workflow_runs: [{ conclusion: 'cancelled', updated_at: new Date(NOW - 3600000).toISOString() }] }) }).probe(check)).level, 'unknown');
 });
 
 test('a provider link is an http address or the provider page, whatever the feed sends', () => {

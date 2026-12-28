@@ -3,11 +3,16 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '23 5 * * *'
+  # A change to the check proves itself on Linux before it merges; the status row reads runs on main only.
+  pull_request:
+    paths:
+      - scripts/linux-install-check.sh
+      - .github/workflows/linux-install.yml
 permissions:
   contents: read
 concurrency:
-  group: linux-install
-  cancel-in-progress: true
+  group: linux-install-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   check:
     runs-on: ubuntu-latest
