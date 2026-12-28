@@ -1,14 +1,17 @@
 // Pure status model shared by the collector (Node) and the page (browser).
 
-export const LEVELS = ['major_outage', 'partial_outage', 'degraded', 'unknown', 'maintenance', 'operational'];
+export const LEVELS = ['major_outage', 'partial_outage', 'degraded', 'unknown', 'maintenance', 'pending', 'operational'];
 export const LABELS = {
   operational: 'Operational',
+  pending: 'Pending release',
   degraded: 'Needs attention',
   partial_outage: 'Partial outage',
-  major_outage: 'Major outage',
+  major_outage: 'Outage',
   maintenance: 'Maintenance',
-  unknown: 'Unknown',
+  unknown: 'Not checked',
 };
+/** How long a file may be missing from a new release before that counts as an outage. */
+export const PENDING_MS = 2 * 60 * 60 * 1000;
 export const HISTORY_DAYS = 90;
 /** Consecutive checks needed to open or resolve an incident. */
 export const CONFIRMATIONS = 2;
@@ -16,7 +19,21 @@ const MAX_NOTES = 4;
 const MAX_INCIDENTS = 200;
 
 export const isLevel = (value) => LEVELS.includes(value);
-const healthy = (level) => level === 'operational' || level === 'maintenance';
+/** Levels that count as up. A release file that is still being attached is up. */
+export const healthy = (level) => level === 'operational' || level === 'maintenance' || level === 'pending';
+
+/**
+ * Where a release file stands: `present`, `pending` (the release is younger
+ * than the limit, so the file may still be on its way), `missing`, or
+ * `unknown` when the release could not be read.
+ */
+export function assetState(release, asset, now) {
+  if (!release || !Array.isArray(release.assets)) return 'unknown';
+  if (release.assets.includes(asset)) return 'present';
+  const published = Date.parse(release.publishedAt);
+  if (!Number.isFinite(published)) return 'missing';
+  return now - published < PENDING_MS ? 'pending' : 'missing';
+}
 
 /** The worst level; unknown when there is nothing to judge. */
 export function rollup(levels) {
@@ -107,10 +124,54 @@ export function parseStatuspage(json, feed, serviceId) {
   };
 }
 
+const SEVERITY_LEVELS = { low: 'degraded', medium: 'partial_outage', high: 'major_outage' };
+const FEED_LOOKBACK_MS = 14 * 86400000;
+
+/**
+ * Reads a Google Cloud style incidents list (an array, newest first) and keeps
+ * the incidents that name one of the listed products. No open incident means operational.
+ */
+export function parseIncidentList(json, feed, serviceId, now) {
+  if (!Array.isArray(json)) {
+    return { level: 'unknown', detail: 'Public status page unavailable.', components: [], incidents: [] };
+  }
+  const wanted = (feed.products ?? []).map((name) => name.toLowerCase());
+  const iso = (value) => (Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null);
+  const incidents = [];
+  for (const incident of json) {
+    const products = (Array.isArray(incident?.affected_products) ? incident.affected_products : []).map((p) => String(p?.title ?? ''));
+    if (!products.some((title) => wanted.some((name) => title.toLowerCase().includes(name)))) continue;
+    const startedAt = iso(incident.begin) ?? iso(incident.created);
+    if (!startedAt) continue;
+    const resolvedAt = iso(incident.end);
+    if (resolvedAt && now - Date.parse(resolvedAt) > FEED_LOOKBACK_MS) continue;
+    incidents.push({
+      id: `${serviceId}:${incident.id ?? startedAt}`,
+      serviceId,
+      title: String(incident.external_desc ?? products.join(', ')).slice(0, 240),
+      level: SEVERITY_LEVELS[incident.severity] ?? 'degraded',
+      stage: resolvedAt ? 'resolved' : 'investigating',
+      origin: 'upstream',
+      startedAt,
+      updatedAt: iso(incident.modified) ?? startedAt,
+      resolvedAt,
+      url: typeof incident.uri === 'string' ? new URL(incident.uri, feed.page).href : feed.page,
+    });
+  }
+  const open = incidents.filter((incident) => !incident.resolvedAt);
+  return {
+    level: rollup([...open.map((i) => i.level), 'operational']),
+    detail: open[0]?.title ?? 'No open incidents on tracked products.',
+    components: [],
+    incidents,
+  };
+}
+
 /** A day's level: the worst seen, with a single failed check among many capped at Needs attention. */
 export function dayLevel(counts = {}) {
-  const known = LEVELS.filter((level) => level !== 'unknown' && (counts[level] ?? 0) > 0);
-  if (!known.length) return 'unknown';
+  // A pending release file counts as a normal day.
+  const known = LEVELS.filter((level) => level !== 'unknown' && level !== 'pending' && (counts[level] ?? 0) > 0);
+  if (!known.length) return (counts.pending ?? 0) > 0 ? 'operational' : 'unknown';
   const worst = rollup(known);
   const total = known.reduce((sum, level) => sum + counts[level], 0);
   if (!healthy(worst) && counts[worst] === 1 && total > 1) return rollup(['degraded', ...known.filter((l) => l !== worst)]);
@@ -131,7 +192,7 @@ export function record(history, incidents, results, now) {
   for (const result of results) {
     const entry = day[result.id] ?? { counts: {}, notes: [] };
     const counts = { ...entry.counts, [result.level]: (entry.counts[result.level] ?? 0) + 1 };
-    const note = result.level !== 'operational' && result.level !== 'unknown' ? result.detail : null;
+    const note = !healthy(result.level) && result.level !== 'unknown' ? result.detail : null;
     const notes = note && !entry.notes.includes(note) && entry.notes.length < MAX_NOTES ? [...entry.notes, note] : entry.notes;
     day[result.id] = { counts, notes };
     if (!result.probed || result.level === 'unknown') continue;
@@ -149,7 +210,7 @@ export function record(history, incidents, results, now) {
       list.push({
         id: `probe:${result.id}:${now}`,
         serviceId: result.id,
-        title: `${result.name}: ${result.detail}`,
+        title: result.detail.startsWith(`${result.name}: `) ? result.detail : `${result.name}: ${result.detail}`,
         level: result.level,
         stage: 'investigating',
         origin: 'probe',
@@ -172,7 +233,7 @@ export function serviceDays(history, id, now) {
     const counts = entry?.counts ?? {};
     const checks = Object.values(counts).reduce((a, b) => a + b, 0);
     const unknown = counts.unknown ?? 0;
-    const failures = checks - (counts.operational ?? 0) - (counts.maintenance ?? 0) - unknown;
+    const failures = checks - (counts.operational ?? 0) - (counts.maintenance ?? 0) - (counts.pending ?? 0) - unknown;
     return { date, level: dayLevel(counts), checks, failures, unknown, notes: entry?.notes ?? [] };
   });
 }
