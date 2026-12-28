@@ -6,10 +6,27 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - run: npm test && node scripts/build.mjs
+      - name: Check every Persi address once, writing nothing
+        run: node scripts/collect.mjs --dry-run
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Headless page check of both builds
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y >/dev/null && npm install --no-audit --no-fund playwright-core@1.65.2 >/dev/null
+          npx playwright-core install --with-deps chromium-headless-shell
+          cd "$GITHUB_WORKSPACE"
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/pw/node_modules/playwright-core" node scripts/ui-check.mjs .artifacts/ui
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: page-screenshots
+          path: .artifacts/ui
+          if-no-files-found: warn
