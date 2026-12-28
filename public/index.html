@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-base="{{dataBase}}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>SpecWeave Status</title>
-    <meta name="description" content="Live status of Persi (Connect, sign-in, website, downloads, updates), vskill (verified-skill.com, API, registry, crawl workers) and the SpecWeave CLI." />
-    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <title>{{title}}</title>
+    <meta name="description" content="{{description}}" />
+    <link rel="icon" href="{{icon}}" type="image/svg+xml" />
+    <link rel="alternate" type="application/atom+xml" title="{{title}} incidents" href="feed.xml" />
     <link rel="stylesheet" href="style.css" />
     <script>
       try {
@@ -17,14 +18,12 @@
   </head>
   <body>
     <header class="top">
-      <a class="brand" href="https://spec-weave.com" aria-label="SpecWeave home">
-        <img src="assets/logo.svg" alt="" width="28" height="28" />
-        <span>SpecWeave <span class="muted">Status</span></span>
+      <a class="brand" href="{{brandHref}}" aria-label="{{brandName}} home">
+        <img src="{{logo}}" alt="" width="28" height="28" />
+        <span>{{brandName}} <span class="muted">Status</span></span>
       </a>
       <nav class="top-links">
-        <a href="https://spec-weave.com/docs/overview/introduction/">Docs</a>
-        <a href="https://github.com/anton-abyzov/specweave">GitHub</a>
-        <a href="https://persi.dev/">Persi</a>
+        {{nav}}
         <button id="theme-toggle" type="button" class="icon-button" aria-label="Switch to dark theme">◐</button>
       </nav>
     </header>
@@ -37,18 +36,14 @@
           <p id="banner-age" class="muted small"></p>
         </div>
       </section>
+      {{notice}}
       <section id="incidents" class="card" hidden>
         <h2 class="card-title">Open incidents</h2>
         <ul id="incident-list" class="rows"></ul>
       </section>
       <div id="groups"></div>
       <section id="past" class="card" hidden></section>
-      <p class="muted small footnote">
-        Checks run every 10 minutes from GitHub Actions. Each bar is one UTC day in the worst status seen
-        that day; a single failed check among many shows as Needs attention. Providers combine their
-        public status pages. Raw data: <a href="data/status.json">status.json</a>,
-        <a href="data/history.json">history.json</a>, <a href="data/incidents.json">incidents.json</a>.
-      </p>
+      <p class="muted small footnote">{{footnote}}</p>
     </main>
     <div id="day-popover" class="popover" role="tooltip" hidden></div>
     <script type="module" src="app.mjs"></script>

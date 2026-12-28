@@ -16,7 +16,8 @@ test('config is valid and every dependency it names exists', async () => {
   for (const service of config.services) {
     assert.ok(groups.has(service.group), service.id);
     assert.ok(service.feed || service.checks?.length, service.id);
-    assert.ok(service.usedBy?.length, service.id);
+    const usedBy = Array.isArray(service.usedBy) ? [service.usedBy] : Object.values(service.usedBy ?? {});
+    assert.ok(usedBy.length && usedBy.every((list) => list.length), service.id);
     for (const dep of service.dependsOn ?? []) assert.ok(ids.has(dep), `${service.id} -> ${dep}`);
   }
 });

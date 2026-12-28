@@ -199,3 +199,18 @@ main { max-width: 920px; margin: 0 auto; padding: 12px 20px 48px; display: flex;
 .past-day { padding: 0; }
 .day-toggle { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 20px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .day-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* A release file that is still being attached: up, and said so. */
+.chip[data-level='pending'] { background: var(--maint-soft); color: var(--maint); }
+.bar[data-corrected] { background-image: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--card) 45%, transparent) 3px 5px); }
+.notice { margin: 0; padding: 10px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 14px; }
+.updates { list-style: none; margin: 10px 0 2px; padding: 0 0 0 12px; border-left: 2px solid var(--line); }
+.update + .update { margin-top: 10px; }
+.update-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 12.5px; }
+.update-stage { font-weight: 600; }
+.update-body { margin: 2px 0 0; font-size: 13.5px; white-space: pre-line; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .incident { flex-wrap: wrap; }
+  .incident .grow { flex-basis: 100%; order: 3; }
+  .bars { gap: 3px; }
+}

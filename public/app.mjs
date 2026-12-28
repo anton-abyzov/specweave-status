@@ -1,10 +1,15 @@
-import { LABELS, headline, rollupKnown, serviceDays, uptime } from './model.mjs';
+import { LABELS, headline, rollup, rollupKnown, serviceDays, uptime } from './model.mjs';
 
 // Scheduled runs often start 10-30 minutes late, so allow a few missed rounds.
 const STALE_MS = 45 * 60 * 1000;
+const BASE = document.documentElement.dataset.base ?? 'data/';
+/** On a phone each bar covers this many days, so every screen shows the same 90 days. */
+const PHONE_DAYS_PER_BAR = 3;
 const PHONE = matchMedia('(max-width: 640px)');
 const REFRESH_MS = 2 * 60 * 1000;
 const PAST_MS = 14 * 86400000;
+/** Incidents with written updates stay listed for the whole history. */
+const WRITTEN_PAST_MS = 90 * 86400000;
 const STAGES = { investigating: 'Investigating', identified: 'Identified', monitoring: 'Monitoring', resolved: 'Resolved' };
 const $ = (selector) => document.querySelector(selector);
 const expanded = new Set();
@@ -47,9 +52,31 @@ async function getJson(path, fallback) {
   }
 }
 
+/** Folds neighbouring days into one bar: the worst known level, with the counts added up. */
+function bucket(days, size) {
+  if (size <= 1) return days.map((day) => ({ ...day, from: day.date }));
+  const bars = [];
+  for (let end = days.length; end > 0; end -= size) {
+    const span = days.slice(Math.max(0, end - size), end);
+    const known = span.map((day) => day.level).filter((level) => level !== 'unknown');
+    const sum = (key) => span.reduce((total, day) => total + day[key], 0);
+    bars.unshift({
+      from: span[0].date,
+      date: span.at(-1).date,
+      level: known.length ? rollup(known) : 'unknown',
+      checks: sum('checks'),
+      failures: sum('failures'),
+      unknown: sum('unknown'),
+      corrected: sum('corrected'),
+      notes: [...new Set(span.flatMap((day) => day.notes))].slice(0, 4),
+    });
+  }
+  return bars;
+}
+
 function showPopover(bar, day, incidents) {
   const popover = $('#day-popover');
-  const related = incidents.filter((i) => i.startedAt.slice(0, 10) <= day.date && (i.resolvedAt ?? '9999').slice(0, 10) >= day.date);
+  const related = incidents.filter((i) => i.startedAt.slice(0, 10) <= day.date && (i.resolvedAt ?? '9999').slice(0, 10) >= day.from);
   const observed = day.checks - day.unknown;
   let summary = 'No checks recorded this day.';
   if (observed) summary = day.failures === 0
@@ -57,8 +84,9 @@ function showPopover(bar, day, incidents) {
     : `${day.failures} of ${observed} checks found a problem.`;
   if (day.unknown) summary = `${observed ? summary + ' ' : ''}${day.unknown} checks had unknown results.`;
   popover.replaceChildren(
-    el('div', { class: 'popover-head' }, el('span', {}, dateLabel(day.date)), chip(day.level)),
+    el('div', { class: 'popover-head' }, el('span', {}, day.from === day.date ? dateLabel(day.date) : `${dateLabel(day.from)} to ${dateLabel(day.date)}`), chip(day.level)),
     el('p', {}, summary),
+    day.corrected ? el('p', {}, `${day.corrected} of them first failed because of a monitoring error. The service was up, so they count as passed.`) : null,
     day.notes.length ? el('ul', {}, day.notes.map((note) => el('li', {}, note))) : null,
     related.length
       ? el('div', { class: 'related' }, el('strong', {}, 'Related incidents'), el('ul', {}, related.slice(0, 3).map((i) => el('li', {}, i.title))))
@@ -79,11 +107,11 @@ function hidePopover() {
 }
 
 function dayBars(service, allDays, incidents, percent) {
-  const days = PHONE.matches ? allDays.slice(-30) : allDays;
-  const own = incidents.filter((i) => i.serviceId === service.id);
+  const days = bucket(allDays, PHONE.matches ? PHONE_DAYS_PER_BAR : 1);
+  const own = incidents.filter((i) => (i.serviceIds ?? [i.serviceId]).includes(service.id));
   let active = days.length - 1;
   const bars = days.map((day, index) =>
-    el('span', { class: 'bar', dataset: { level: day.level, date: day.date }, onmouseenter: (event) => { active = index; showPopover(event.currentTarget, day, own); } }),
+    el('span', { class: 'bar', dataset: { level: day.level, date: day.date, ...(day.corrected ? { corrected: 'true' } : {}) }, onmouseenter: (event) => { active = index; showPopover(event.currentTarget, day, own); } }),
   );
   const strip = el(
     'div',
@@ -91,7 +119,7 @@ function dayBars(service, allDays, incidents, percent) {
       class: 'bars',
       role: 'group',
       tabindex: '0',
-      'aria-label': `${service.name}: daily status for the last ${days.length} days. Use the arrow keys to read a day.`,
+      'aria-label': `${service.name}: daily status for the last ${allDays.length} days. Use the arrow keys to read ${days.length === allDays.length ? 'a day' : `${PHONE_DAYS_PER_BAR} days at a time`}.`,
       onmouseleave: hidePopover,
       onblur: hidePopover,
       onfocus: () => showPopover(bars[active], days[active], own),
@@ -108,12 +136,12 @@ function dayBars(service, allDays, incidents, percent) {
     bars,
   );
   const uptimeLabel = percent === null ? 'No data yet' : `${percent >= 99.995 ? '100' : percent.toFixed(2)}% uptime`;
-  return [strip, el('div', { class: 'bar-labels' }, el('span', {}, `${days.length} days ago`), el('span', { class: 'bar-uptime' }, uptimeLabel), el('span', {}, 'Today'))];
+  return [strip, el('div', { class: 'bar-labels' }, el('span', {}, `${allDays.length} days ago`), el('span', { class: 'bar-uptime' }, uptimeLabel), el('span', {}, 'Today'))];
 }
 
 function serviceRow(definition, service, history, incidents, now, servicesById) {
   const days = serviceDays(history, definition.id, now);
-  const percent = uptime(history, definition.id, now, PHONE.matches ? 30 : undefined);
+  const percent = uptime(history, definition.id, now);
   const open = expanded.has(definition.id);
   const panelId = `panel-${definition.id}`;
   const dependsOn = (definition.dependsOn ?? []).map((id) => servicesById.get(id)).filter(Boolean);
@@ -154,7 +182,7 @@ function serviceRow(definition, service, history, incidents, now, servicesById) 
             el('div', { class: 'tags' }, (definition.usedBy ?? []).map((u) => el('span', { class: 'tag' }, u)))),
           definition.feed
             ? el('div', { class: 'panel-section muted' }, 'Source: ', el('a', { href: definition.feed.page, rel: 'noreferrer' }, new URL(definition.feed.page).host))
-            : el('div', { class: 'panel-section muted' }, 'Source: checked from GitHub Actions every 10 minutes'),
+            : el('div', { class: 'panel-section muted' }, 'Source: checked from GitHub Actions about every 10 minutes'),
         )
       : null,
   );
@@ -181,7 +209,8 @@ function render() {
   const now = Date.now();
   const services = status?.services ?? [];
   const byId = new Map(services.map((s) => [s.id, s]));
-  const stale = status?.generatedAt ? now - Date.parse(status.generatedAt) > STALE_MS : true;
+  const staleMs = Number.isFinite(status?.staleAfterSeconds) ? status.staleAfterSeconds * 1000 : STALE_MS;
+  const stale = status?.generatedAt ? now - Date.parse(status.generatedAt) > staleMs : true;
   const shown = config.services.map((d) => ({ ...d, level: byId.get(d.id)?.level ?? 'unknown' }));
   const head = headline(services.length ? shown : [], config.groups);
 
@@ -194,17 +223,25 @@ function render() {
     : 'The first check has not run yet.';
 
   const serviceName = (id) => config.services.find((s) => s.id === id)?.name ?? id;
+  const ORIGINS = { upstream: 'Upstream status page', written: 'Written by us', probe: 'Detected by our checks' };
   const incidentRow = (i, repeats = 1) =>
-    el('li', { class: 'incident' },
+    el('li', { class: 'incident', dataset: { incidentId: i.id } },
       chip(i.resolvedAt ? 'operational' : i.level),
       el('div', { class: 'grow' },
         el('div', { class: 'incident-title' }, i.title, repeats > 1 ? el('span', { class: 'repeat' }, ` ×${repeats}`) : null),
         el('div', { class: 'incident-meta' },
-          `${serviceName(i.serviceId)} · ${i.origin === 'upstream' ? 'Upstream status page' : 'Detected by our checks'} · ${i.resolvedAt ? `Resolved ${timeLabel(i.resolvedAt)}` : `Started ${timeLabel(i.startedAt)}`}`,
-          i.url ? [' · ', el('a', { href: i.url, rel: 'noreferrer' }, 'Details')] : null)),
+          `${(i.serviceIds ?? [i.serviceId]).map(serviceName).join(', ')} · ${ORIGINS[i.origin] ?? ORIGINS.probe} · ${i.resolvedAt ? `Resolved ${timeLabel(i.resolvedAt)}` : `Started ${timeLabel(i.startedAt)}`}`,
+          i.url ? [' · ', el('a', { href: i.url, rel: 'noreferrer' }, 'Details')] : null),
+        // Newest first: the reader wants the latest word, then how it got there.
+        i.updates?.length
+          ? el('ol', { class: 'updates' }, [...i.updates].reverse().map((update) =>
+              el('li', { class: 'update' },
+                el('div', { class: 'update-head' }, el('span', { class: 'update-stage' }, STAGES[update.stage] ?? 'Update'), el('time', { datetime: update.at, class: 'muted' }, timeLabel(update.at))),
+                update.body ? el('p', { class: 'update-body' }, update.body) : null)))
+          : null),
       el('span', { class: `stage${i.resolvedAt ? '' : ' open'}` }, STAGES[i.stage] ?? 'Investigating'));
   const open = incidents.filter((i) => !i.resolvedAt).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
-  const past = pastDays(incidents.filter((i) => i.resolvedAt && now - Date.parse(i.resolvedAt) <= PAST_MS));
+  const past = pastDays(incidents.filter((i) => i.resolvedAt && now - Date.parse(i.resolvedAt) <= (i.updates?.length ? WRITTEN_PAST_MS : PAST_MS)));
   $('#incidents').hidden = open.length === 0;
   $('#incident-list').replaceChildren(...open.map((i) => incidentRow(i)));
   $('#past').hidden = past.length === 0;
@@ -216,7 +253,7 @@ function render() {
       $('#past > .group-head')?.focus();
     } },
       el('span', { class: 'chevron', 'aria-hidden': 'true' }, '›'),
-      el('span', { class: 'grow' }, el('div', { class: 'group-name' }, 'Past incidents'), el('div', { class: 'muted small' }, `${count} in the last 14 days`))),
+      el('span', { class: 'grow' }, el('div', { class: 'group-name' }, 'Past incidents'), el('div', { class: 'muted small' }, `${count} recent, newest first`))),
     ...(pastOpen ? [el('ul', { class: 'rows' }, past.map((day) => {
           const dayOpen = openDays.has(day.date);
           return el('li', { class: 'past-day' },
@@ -252,10 +289,10 @@ function render() {
 
 async function load() {
   const [config, status, history, incidents] = await Promise.all([
-    getJson('data/services.json', null),
-    getJson('data/status.json', null),
-    getJson('data/history.json', { days: {} }),
-    getJson('data/incidents.json', { incidents: [] }),
+    getJson(`${BASE}services.json`, null),
+    getJson(`${BASE}status.json`, null),
+    getJson(`${BASE}history.json`, { days: {} }),
+    getJson(`${BASE}incidents.json`, { incidents: [] }),
   ]);
   if (!config) {
     $('#banner-title').textContent = 'Status data could not be loaded';

@@ -671,13 +671,19 @@
       "group": "dependencies",
       "id": "github",
       "name": "GitHub",
-      "description": "Releases, the status page and the plugin marketplace",
-      "usedBy": [
-        "Persi downloads and updates",
-        "spec-weave.com (GitHub Pages)",
-        "Claude Code plugin",
-        "This status page"
-      ],
+      "description": "Releases, Actions and Pages",
+      "usedBy": {
+        "persi": [
+          "Persi downloads and updates",
+          "The model list",
+          "This status page"
+        ],
+        "specweave": [
+          "spec-weave.com (GitHub Pages)",
+          "Claude Code plugin",
+          "This status page"
+        ]
+      },
       "feed": {
         "kind": "statuspage",
         "url": "https://www.githubstatus.com/api/v2/summary.json",
@@ -715,12 +721,17 @@
       "id": "cloudflare",
       "name": "Cloudflare",
       "description": "DNS, CDN and Workers behind our sites",
-      "usedBy": [
-        "persi.dev DNS",
-        "Connect relay",
-        "spec-weave.com DNS and caching",
-        "verified-skill.com hosting"
-      ],
+      "usedBy": {
+        "persi": [
+          "persi.dev DNS",
+          "Connect relay",
+          "Old address redirect"
+        ],
+        "specweave": [
+          "spec-weave.com DNS and caching",
+          "verified-skill.com hosting"
+        ]
+      },
       "feed": {
         "kind": "statuspage",
         "url": "https://www.cloudflarestatus.com/api/v2/summary.json",
@@ -786,9 +797,15 @@
       "id": "npm",
       "name": "npm",
       "description": "The registry our packages are published to",
-      "usedBy": [
-        "npm package installs and updates"
-      ],
+      "usedBy": {
+        "persi": [
+          "Installing Persi from npm",
+          "Provider tools the app installs"
+        ],
+        "specweave": [
+          "npm package installs and updates"
+        ]
+      },
       "feed": {
         "kind": "statuspage",
         "url": "https://status.npmjs.org/api/v2/summary.json",
@@ -805,10 +822,14 @@
       "id": "claude",
       "name": "Claude",
       "description": "Anthropic's API and Claude Code",
-      "usedBy": [
-        "Persi Claude threads",
-        "SpecWeave in Claude Code"
-      ],
+      "usedBy": {
+        "persi": [
+          "Persi Claude threads"
+        ],
+        "specweave": [
+          "SpecWeave in Claude Code"
+        ]
+      },
       "feed": {
         "kind": "statuspage",
         "url": "https://status.claude.com/api/v2/summary.json",
@@ -825,10 +846,14 @@
       "id": "openai",
       "name": "OpenAI",
       "description": "Codex and the OpenAI API",
-      "usedBy": [
-        "Persi Codex threads",
-        "SpecWeave in Codex"
-      ],
+      "usedBy": {
+        "persi": [
+          "Persi Codex threads"
+        ],
+        "specweave": [
+          "SpecWeave in Codex"
+        ]
+      },
       "feed": {
         "kind": "statuspage",
         "url": "https://status.openai.com/api/v2/summary.json",
