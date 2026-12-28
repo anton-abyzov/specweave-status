@@ -1161,7 +1161,7 @@
       "stage": "identified",
       "origin": "probe",
       "startedAt": "2026-11-14T06:11:42.144Z",
-      "updatedAt": "2026-12-28T14:53:00.791Z",
+      "updatedAt": "2026-12-28T15:07:05.829Z",
       "resolvedAt": null,
       "url": null
     },
@@ -1811,10 +1811,10 @@
       "serviceId": "persi-install",
       "title": "v1.3.46 is not out for every platform yet",
       "level": "degraded",
-      "stage": "identified",
+      "stage": "resolved",
       "origin": "release",
       "url": null,
-      "resolvedAt": null,
+      "resolvedAt": "2026-12-28T15:07:05.829Z",
       "serviceIds": [
         "persi-install",
         "downloads-windows",
@@ -1822,12 +1822,17 @@
         "updates"
       ],
       "startedAt": "2026-12-28T07:52:54.763Z",
-      "updatedAt": "2026-12-28T14:45:04.250Z",
+      "updatedAt": "2026-12-28T15:07:05.829Z",
       "updates": [
         {
           "at": "2026-12-28T07:52:54.763Z",
           "stage": "identified",
           "body": "v1.3.46 was published on December 28, 2026 at 05:50 UTC without its Windows and Linux files. Downloads, install scripts and updates kept serving v1.3.45, so nothing was down. Until 2026-12-28 12:55 UTC this page showed four outages for it. That was wrong: a late release needs attention and is not an outage. The record is corrected and the four alerts are this one."
+        },
+        {
+          "at": "2026-12-28T15:07:05.829Z",
+          "stage": "resolved",
+          "body": "The files of v1.3.46 are attached, or a newer release replaced it."
         }
       ],
       "replaces": [
