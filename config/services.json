@@ -1,26 +1,46 @@
 {
   "schemaVersion": 1,
+  "releaseRepo": "anton-abyzov/persi",
   "groups": [
-    { "id": "specwithcode", "name": "Persi", "description": "Connect, sign-in, website, downloads and updates" },
-    { "id": "vskill", "name": "vskill", "description": "verified-skill.com, its API, the skill registry and crawlers" },
-    { "id": "specweave", "name": "SpecWeave CLI", "description": "The npm package and the Claude Code plugin" },
-    { "id": "dependencies", "name": "Providers", "description": "Third-party services ours run on", "collapsed": true }
+    {
+      "id": "persi",
+      "name": "Persi",
+      "description": "Connect, sign-in, website, downloads and updates"
+    },
+    {
+      "id": "vskill",
+      "name": "vskill",
+      "description": "verified-skill.com, its API, the skill registry and crawlers"
+    },
+    {
+      "id": "specweave",
+      "name": "SpecWeave",
+      "description": "spec-weave.com, the npm package and the Claude Code plugin"
+    },
+    {
+      "id": "dependencies",
+      "name": "Providers",
+      "description": "Third-party services ours run on",
+      "collapsed": true
+    }
   ],
   "services": [
     {
       "id": "persi-home",
-      "group": "specwithcode",
-      "name": "Persi · persi.dev",
+      "group": "persi",
+      "name": "Website",
       "description": "https://persi.dev/",
-      "usedBy": ["Visitors to persi.dev"],
+      "usedBy": [
+        "Visitors to persi.dev"
+      ],
       "dependsOn": [
-        "github",
+        "vercel",
         "cloudflare"
       ],
       "checks": [
         {
           "id": "public",
-          "name": "Persi · persi.dev",
+          "name": "Home page",
           "kind": "http",
           "url": "https://persi.dev/",
           "expect": "<title>Persi",
@@ -29,63 +49,47 @@
       ]
     },
     {
-      "id": "specwithcode-home",
-      "group": "specwithcode",
-      "name": "SpecWithCode · specwithcode.com",
-      "description": "https://specwithcode.com/",
-      "usedBy": ["Visitors to specwithcode.com"],
-      "dependsOn": [
-        "github",
-        "cloudflare"
-      ],
-      "checks": [
-        {
-          "id": "public",
-          "name": "SpecWithCode · specwithcode.com",
-          "kind": "http",
-          "url": "https://specwithcode.com/",
-          "expect": "<title>Persi",
-          "expectedUrl": "https://persi.dev/"
-        }
-      ]
-    },
-    {
       "id": "persi-docs",
-      "group": "specwithcode",
-      "name": "Documentation via SpecWithCode",
-      "description": "https://specwithcode.com/docs/overview/introduction/",
-      "usedBy": ["Documentation readers"],
+      "group": "persi",
+      "name": "Documentation",
+      "description": "https://persi.dev/docs/",
+      "usedBy": [
+        "Documentation readers",
+        "Help links in the app"
+      ],
       "dependsOn": [
-        "github",
+        "vercel",
         "cloudflare"
       ],
       "checks": [
         {
           "id": "public",
-          "name": "Documentation via SpecWithCode",
+          "name": "Documentation",
           "kind": "http",
-          "url": "https://specwithcode.com/docs/overview/introduction/",
-          "expect": "docs-doc-id-overview/introduction",
-          "expectedUrl": "https://spec-weave.com/docs/overview/introduction/"
+          "url": "https://persi.dev/docs/",
+          "expect": "<title>Persi docs",
+          "expectedUrl": "https://persi.dev/docs/"
         }
       ]
     },
     {
       "id": "persi-download",
-      "group": "specwithcode",
-      "name": "Persi download page",
-      "description": "https://specwithcode.com/download",
-      "usedBy": ["Desktop app downloads"],
+      "group": "persi",
+      "name": "Download page",
+      "description": "https://persi.dev/download/",
+      "usedBy": [
+        "Desktop app downloads"
+      ],
       "dependsOn": [
-        "github",
+        "vercel",
         "cloudflare"
       ],
       "checks": [
         {
           "id": "public",
-          "name": "Persi download page",
+          "name": "Download page",
           "kind": "http",
-          "url": "https://specwithcode.com/download",
+          "url": "https://persi.dev/download/",
           "expect": "<title>Download",
           "expectedUrl": "https://persi.dev/download/"
         }
@@ -93,81 +97,394 @@
     },
     {
       "id": "persi-install",
-      "group": "specwithcode",
-      "name": "Persi install script",
-      "description": "https://persi.dev/install.sh",
-      "usedBy": ["Command-line installs"],
+      "group": "persi",
+      "name": "Install scripts",
+      "description": "The one-line installers for macOS, Linux and Windows",
+      "usedBy": [
+        "Command-line installs",
+        "Linux server installs",
+        "Windows PowerShell installs"
+      ],
       "dependsOn": [
-        "github",
-        "cloudflare"
+        "vercel",
+        "cloudflare",
+        "github"
       ],
       "checks": [
         {
           "id": "public",
-          "name": "Persi install script",
+          "name": "Install script",
           "kind": "http",
           "url": "https://persi.dev/install.sh",
           "expect": "#!/bin/sh",
           "expectedUrl": "https://persi.dev/install.sh"
+        },
+        {
+          "id": "server",
+          "name": "Linux server installer",
+          "kind": "http",
+          "url": "https://persi.dev/download/install.sh",
+          "expect": "#!/"
+        },
+        {
+          "id": "signature",
+          "name": "Release signature (SHA256SUMS.asc)",
+          "kind": "http",
+          "url": "https://persi.dev/download/SHA256SUMS.asc",
+          "expect": "BEGIN PGP SIGNATURE",
+          "asset": "SHA256SUMS.asc"
+        },
+        {
+          "id": "powershell",
+          "name": "Windows installer script (install.ps1)",
+          "kind": "http",
+          "url": "https://persi.dev/download/install.ps1",
+          "expect": "persi",
+          "asset": "install.ps1"
         }
       ]
     },
     {
       "id": "connect",
-      "group": "specwithcode",
-      "name": "Relay reachability",
-      "description": "Public relay health endpoint. Individual environment connections can fail independently.",
-      "dependsOn": ["cloudflare"],
-      "usedBy": ["Persi on iPhone", "Threads on paired machines", "Fleet updates over Connect"],
+      "group": "persi",
+      "name": "Connect relay",
+      "description": "Public relay health endpoint. Individual machine connections can fail independently.",
+      "dependsOn": [
+        "cloudflare"
+      ],
+      "usedBy": [
+        "Persi on iPhone and Android",
+        "Threads on paired machines",
+        "Updates over Connect"
+      ],
       "checks": [
-        { "id": "relay", "name": "Relay", "kind": "json", "url": "https://relay.spec-weave.com/health", "expectTrue": ["ok"] }
+        {
+          "id": "relay",
+          "name": "Relay",
+          "kind": "json",
+          "url": "https://relay.spec-weave.com/health",
+          "expectTrue": [
+            "ok"
+          ]
+        },
+        {
+          "id": "discovery",
+          "name": "Sign-in discovery document",
+          "kind": "json",
+          "url": "https://relay.spec-weave.com/.well-known/oauth-authorization-server",
+          "expectKey": "token_endpoint",
+          "okDetail": "Published"
+        }
       ]
     },
     {
       "id": "signin",
-      "group": "specwithcode",
+      "group": "persi",
       "name": "Sign-in",
       "description": "Sign in with Google or Apple",
-      "usedBy": ["Connect sign-in in the desktop app", "Persi on iPhone"],
+      "dependsOn": [
+        "clerk",
+        "github",
+        "cloudflare"
+      ],
+      "usedBy": [
+        "Connect sign-in in the desktop app",
+        "Persi on iPhone and Android"
+      ],
       "checks": [
-        { "id": "clerk", "name": "Sign-in service", "kind": "json", "url": "https://clerk.spec-weave.com/v1/environment", "expectTrue": ["user_settings.social.oauth_google.enabled", "user_settings.social.oauth_apple.enabled"], "okDetail": "Google and Apple sign-in available" }
-      ]
-    },
-    {
-      "id": "website",
-      "group": "specwithcode",
-      "name": "Website and docs",
-      "description": "spec-weave.com and its documentation",
-      "dependsOn": ["github", "cloudflare"],
-      "usedBy": ["Docs and guides", "Persi download page", "This status page's links"],
-      "checks": [
-        { "id": "home", "name": "Home page", "kind": "http", "url": "https://spec-weave.com/", "expect": "SpecWeave" },
-        { "id": "docs", "name": "Documentation", "kind": "http", "url": "https://spec-weave.com/docs/overview/introduction/", "expect": "SpecWeave" },
-        { "id": "studio", "name": "Persi page", "kind": "http", "url": "https://spec-weave.com/code/", "expect": "Persi" }
+        {
+          "id": "clerk",
+          "name": "Sign-in service",
+          "kind": "json",
+          "url": "https://clerk.spec-weave.com/v1/environment",
+          "expectTrue": [
+            "user_settings.social.oauth_google.enabled",
+            "user_settings.social.oauth_apple.enabled"
+          ],
+          "okDetail": "Google and Apple sign-in available"
+        },
+        {
+          "id": "return",
+          "name": "Sign-in return page",
+          "kind": "http",
+          "url": "https://spec-weave.com/connect/return/",
+          "expect": "<title>Persi sign-in",
+          "expectedUrl": "https://spec-weave.com/connect/return/"
+        }
       ]
     },
     {
       "id": "downloads",
-      "group": "specwithcode",
-      "name": "Downloads",
-      "description": "The latest macOS installer from GitHub Releases",
-      "dependsOn": ["github"],
-      "usedBy": ["New installs", "The download button on spec-weave.com"],
+      "group": "persi",
+      "name": "macOS download",
+      "description": "The latest macOS installer",
+      "dependsOn": [
+        "github",
+        "vercel"
+      ],
+      "usedBy": [
+        "New installs on a Mac",
+        "The download button on persi.dev"
+      ],
       "checks": [
-        { "id": "release", "name": "Latest release", "kind": "release", "url": "https://api.github.com/repos/anton-abyzov/specwithcode/releases/latest" },
-        { "id": "dmg", "name": "macOS installer (Apple silicon)", "kind": "download", "url": "https://github.com/anton-abyzov/specwithcode/releases/latest/download/SpecWithCode-arm64.dmg" }
+        {
+          "id": "release",
+          "name": "Latest release",
+          "kind": "release",
+          "url": "https://api.github.com/repos/anton-abyzov/persi/releases/latest"
+        },
+        {
+          "id": "dmg",
+          "name": "macOS installer (Apple silicon)",
+          "kind": "download",
+          "url": "https://github.com/anton-abyzov/persi/releases/latest/download/Persi-arm64.dmg"
+        },
+        {
+          "id": "dmg-link",
+          "name": "Download link on persi.dev",
+          "kind": "download",
+          "url": "https://persi.dev/download/Persi-arm64.dmg"
+        }
+      ]
+    },
+    {
+      "id": "downloads-windows",
+      "group": "persi",
+      "name": "Windows download",
+      "description": "The latest Windows installers",
+      "dependsOn": [
+        "github",
+        "vercel"
+      ],
+      "usedBy": [
+        "New installs on Windows"
+      ],
+      "checks": [
+        {
+          "id": "x64",
+          "name": "Windows installer (x64)",
+          "kind": "download",
+          "url": "https://persi.dev/download/Persi-x64.exe",
+          "asset": "Persi-x64.exe"
+        },
+        {
+          "id": "arm64",
+          "name": "Windows installer (Arm)",
+          "kind": "download",
+          "url": "https://persi.dev/download/Persi-arm64.exe",
+          "asset": "Persi-arm64.exe"
+        }
+      ]
+    },
+    {
+      "id": "downloads-linux",
+      "group": "persi",
+      "name": "Linux download",
+      "description": "The latest AppImage and deb packages",
+      "dependsOn": [
+        "github",
+        "vercel"
+      ],
+      "usedBy": [
+        "New installs on Linux"
+      ],
+      "checks": [
+        {
+          "id": "appimage-x64",
+          "name": "AppImage (x64)",
+          "kind": "download",
+          "url": "https://persi.dev/download/Persi-x86_64.AppImage",
+          "asset": "Persi-x86_64.AppImage"
+        },
+        {
+          "id": "appimage-arm64",
+          "name": "AppImage (Arm)",
+          "kind": "download",
+          "url": "https://persi.dev/download/Persi-arm64.AppImage",
+          "asset": "Persi-arm64.AppImage"
+        },
+        {
+          "id": "deb-x64",
+          "name": "deb package (amd64)",
+          "kind": "download",
+          "url": "https://persi.dev/download/Persi-amd64.deb",
+          "asset": "Persi-amd64.deb"
+        },
+        {
+          "id": "deb-arm64",
+          "name": "deb package (arm64)",
+          "kind": "download",
+          "url": "https://persi.dev/download/Persi-arm64.deb",
+          "asset": "Persi-arm64.deb"
+        }
       ]
     },
     {
       "id": "updates",
-      "group": "specwithcode",
-      "name": "Update feed",
+      "group": "persi",
+      "name": "Update feeds",
       "description": "What installed apps check for new versions",
-      "dependsOn": ["github"],
-      "usedBy": ["Automatic app updates", "Service updates on paired machines"],
+      "dependsOn": [
+        "github"
+      ],
+      "usedBy": [
+        "Automatic app updates on macOS, Windows and Linux",
+        "Service updates on paired machines"
+      ],
       "checks": [
-        { "id": "mac-feed", "name": "macOS update feed", "kind": "http", "url": "https://github.com/anton-abyzov/specwithcode/releases/latest/download/latest-mac.yml", "expect": "version:" },
-        { "id": "service-feed", "name": "Service update manifest", "kind": "json", "url": "https://github.com/anton-abyzov/specwithcode/releases/latest/download/studio-update.json" }
+        {
+          "id": "mac-feed",
+          "name": "macOS update feed",
+          "kind": "http",
+          "url": "https://github.com/anton-abyzov/persi/releases/latest/download/latest-mac.yml",
+          "expect": "version:"
+        },
+        {
+          "id": "windows-feed",
+          "name": "Windows update feed",
+          "kind": "http",
+          "url": "https://github.com/anton-abyzov/persi/releases/latest/download/latest.yml",
+          "expect": "version:",
+          "asset": "latest.yml"
+        },
+        {
+          "id": "linux-feed",
+          "name": "Linux update feed (x64)",
+          "kind": "http",
+          "url": "https://github.com/anton-abyzov/persi/releases/latest/download/latest-linux.yml",
+          "expect": "version:",
+          "asset": "latest-linux.yml"
+        },
+        {
+          "id": "linux-arm64-feed",
+          "name": "Linux update feed (Arm)",
+          "kind": "http",
+          "url": "https://github.com/anton-abyzov/persi/releases/latest/download/latest-linux-arm64.yml",
+          "expect": "version:",
+          "asset": "latest-linux-arm64.yml"
+        },
+        {
+          "id": "service-feed",
+          "name": "Service update manifest",
+          "kind": "json",
+          "url": "https://github.com/anton-abyzov/persi/releases/latest/download/studio-update.json"
+        }
+      ]
+    },
+    {
+      "id": "persi-npm",
+      "group": "persi",
+      "name": "npm package",
+      "description": "`npm install -g persi`",
+      "dependsOn": [
+        "npm"
+      ],
+      "usedBy": [
+        "Installing Persi from npm"
+      ],
+      "checks": [
+        {
+          "id": "latest",
+          "name": "Latest version published",
+          "kind": "npm",
+          "url": "https://registry.npmjs.org/persi/latest"
+        }
+      ]
+    },
+    {
+      "id": "models",
+      "group": "persi",
+      "name": "Model list",
+      "description": "The list of models the app offers, refreshed without an app update",
+      "dependsOn": [
+        "github"
+      ],
+      "usedBy": [
+        "Model pickers in the app"
+      ],
+      "checks": [
+        {
+          "id": "manifest",
+          "name": "Model manifest",
+          "kind": "json",
+          "url": "https://raw.githubusercontent.com/anton-abyzov/persi/main/apps/server/src/provider/model-manifest.json",
+          "okDetail": "Published"
+        }
+      ]
+    },
+    {
+      "id": "stores",
+      "group": "persi",
+      "name": "Store listings",
+      "description": "Persi on the App Store, Google Play and the Chrome Web Store",
+      "usedBy": [
+        "Installing Persi on iPhone and Android",
+        "Installing the Chrome extension"
+      ],
+      "checks": [
+        {
+          "id": "app-store",
+          "name": "App Store",
+          "kind": "json",
+          "url": "https://itunes.apple.com/lookup?id=6824245458",
+          "expectKey": "results",
+          "okDetail": "Listed",
+          "soft": true
+        },
+        {
+          "id": "google-play",
+          "name": "Google Play",
+          "kind": "http",
+          "url": "https://play.google.com/store/apps/details?id=com.specwithcode.android",
+          "expect": "Persi",
+          "soft": true
+        },
+        {
+          "id": "chrome",
+          "name": "Chrome Web Store",
+          "kind": "http",
+          "url": "https://chromewebstore.google.com/detail/okoinngelinfjfkmkcnbgndapeiofgbb",
+          "expect": "Persi",
+          "soft": true
+        }
+      ]
+    },
+    {
+      "id": "old-address",
+      "group": "persi",
+      "name": "Old address redirect",
+      "description": "specwithcode.com forwards to persi.dev",
+      "dependsOn": [
+        "cloudflare"
+      ],
+      "usedBy": [
+        "Links and bookmarks to the old address",
+        "The phone link in older app versions"
+      ],
+      "checks": [
+        {
+          "id": "public",
+          "name": "Home page redirect",
+          "kind": "http",
+          "url": "https://specwithcode.com/",
+          "expect": "<title>Persi",
+          "expectedUrl": "https://persi.dev/"
+        },
+        {
+          "id": "download",
+          "name": "Download page redirect",
+          "kind": "http",
+          "url": "https://specwithcode.com/download",
+          "expect": "<title>Download",
+          "expectedUrl": "https://persi.dev/download/"
+        },
+        {
+          "id": "phone",
+          "name": "Phone link",
+          "kind": "http",
+          "url": "https://specwithcode.com/get",
+          "expect": "Persi"
+        }
       ]
     },
     {
@@ -175,10 +492,21 @@
       "group": "vskill",
       "name": "verified-skill.com",
       "description": "The skill catalog website",
-      "dependsOn": ["cloudflare"],
-      "usedBy": ["Browsing and installing skills", "Skill security reports"],
+      "dependsOn": [
+        "cloudflare"
+      ],
+      "usedBy": [
+        "Browsing and installing skills",
+        "Skill security reports"
+      ],
       "checks": [
-        { "id": "home", "name": "Home page", "kind": "http", "url": "https://verified-skill.com/", "expect": "<html" }
+        {
+          "id": "home",
+          "name": "Home page",
+          "kind": "http",
+          "url": "https://verified-skill.com/",
+          "expect": "<html"
+        }
       ]
     },
     {
@@ -186,11 +514,29 @@
       "group": "vskill",
       "name": "API",
       "description": "The public verified-skill.com API",
-      "dependsOn": ["cloudflare"],
-      "usedBy": ["vskill CLI", "Skill Studio", "Persi skill search"],
+      "dependsOn": [
+        "cloudflare"
+      ],
+      "usedBy": [
+        "vskill CLI",
+        "Skill Studio",
+        "Persi skill search"
+      ],
       "checks": [
-        { "id": "skills", "name": "Skill listing", "kind": "json", "url": "https://verified-skill.com/api/v1/skills?limit=1", "expectKey": "skills" },
-        { "id": "stats", "name": "Catalog stats", "kind": "json", "url": "https://verified-skill.com/api/v1/stats", "expectKey": "totalSkills" }
+        {
+          "id": "skills",
+          "name": "Skill listing",
+          "kind": "json",
+          "url": "https://verified-skill.com/api/v1/skills?limit=1",
+          "expectKey": "skills"
+        },
+        {
+          "id": "stats",
+          "name": "Catalog stats",
+          "kind": "json",
+          "url": "https://verified-skill.com/api/v1/stats",
+          "expectKey": "totalSkills"
+        }
       ]
     },
     {
@@ -198,11 +544,29 @@
       "group": "vskill",
       "name": "Skill registry",
       "description": "Skill lookup and search behind `vskill install`",
-      "dependsOn": ["cloudflare"],
-      "usedBy": ["vskill install", "vskill find", "Skill Studio search"],
+      "dependsOn": [
+        "cloudflare"
+      ],
+      "usedBy": [
+        "vskill install",
+        "vskill find",
+        "Skill Studio search"
+      ],
       "checks": [
-        { "id": "lookup", "name": "Skill lookup", "kind": "json", "url": "https://verified-skill.com/api/v1/skills/anthropics/skills/pdf", "expectKey": "skill" },
-        { "id": "search", "name": "Search", "kind": "json", "url": "https://verified-skill.com/api/v1/studio/search?q=pdf", "expectKey": "results" }
+        {
+          "id": "lookup",
+          "name": "Skill lookup",
+          "kind": "json",
+          "url": "https://verified-skill.com/api/v1/skills/anthropics/skills/pdf",
+          "expectKey": "skill"
+        },
+        {
+          "id": "search",
+          "name": "Search",
+          "kind": "json",
+          "url": "https://verified-skill.com/api/v1/studio/search?q=pdf",
+          "expectKey": "results"
+        }
       ]
     },
     {
@@ -210,9 +574,53 @@
       "group": "vskill",
       "name": "Crawl workers",
       "description": "Discover and submit new skills for scanning",
-      "usedBy": ["New skills appearing on verified-skill.com"],
+      "usedBy": [
+        "New skills appearing on verified-skill.com"
+      ],
       "checks": [
-        { "id": "workers", "name": "Workers", "kind": "workers", "urlsEnv": "CRAWL_WORKER_URLS" }
+        {
+          "id": "workers",
+          "name": "Workers",
+          "kind": "workers",
+          "urlsEnv": "CRAWL_WORKER_URLS"
+        }
+      ]
+    },
+    {
+      "id": "website",
+      "group": "specweave",
+      "name": "Website and docs",
+      "description": "spec-weave.com and its documentation",
+      "dependsOn": [
+        "github",
+        "cloudflare"
+      ],
+      "usedBy": [
+        "Docs and guides",
+        "This status page's links"
+      ],
+      "checks": [
+        {
+          "id": "home",
+          "name": "Home page",
+          "kind": "http",
+          "url": "https://spec-weave.com/",
+          "expect": "SpecWeave"
+        },
+        {
+          "id": "docs",
+          "name": "Documentation",
+          "kind": "http",
+          "url": "https://spec-weave.com/docs/overview/introduction/",
+          "expect": "SpecWeave"
+        },
+        {
+          "id": "studio",
+          "name": "Persi page",
+          "kind": "http",
+          "url": "https://spec-weave.com/code/",
+          "expect": "Persi"
+        }
       ]
     },
     {
@@ -220,10 +628,21 @@
       "group": "specweave",
       "name": "npm package",
       "description": "`npm install -g specweave` and `specweave update`",
-      "dependsOn": ["npm"],
-      "usedBy": ["Installing the specweave CLI", "specweave update", "CI pipelines that install specweave"],
+      "dependsOn": [
+        "npm"
+      ],
+      "usedBy": [
+        "Installing the specweave CLI",
+        "specweave update",
+        "CI pipelines that install specweave"
+      ],
       "checks": [
-        { "id": "latest", "name": "Latest version published", "kind": "npm", "url": "https://registry.npmjs.org/specweave/latest" }
+        {
+          "id": "latest",
+          "name": "Latest version published",
+          "kind": "npm",
+          "url": "https://registry.npmjs.org/specweave/latest"
+        }
       ]
     },
     {
@@ -231,51 +650,235 @@
       "group": "specweave",
       "name": "Claude Code plugin",
       "description": "The sw plugin marketplace on GitHub",
-      "dependsOn": ["github"],
-      "usedBy": ["/plugin install sw", "Plugin updates in Claude Code"],
+      "dependsOn": [
+        "github"
+      ],
+      "usedBy": [
+        "/plugin install sw",
+        "Plugin updates in Claude Code"
+      ],
       "checks": [
-        { "id": "marketplace", "name": "Marketplace manifest", "kind": "json", "url": "https://raw.githubusercontent.com/anton-abyzov/specweave/develop/.claude-plugin/marketplace.json", "expectKey": "plugins" }
+        {
+          "id": "marketplace",
+          "name": "Marketplace manifest",
+          "kind": "json",
+          "url": "https://raw.githubusercontent.com/anton-abyzov/specweave/develop/.claude-plugin/marketplace.json",
+          "expectKey": "plugins"
+        }
       ]
     },
     {
-      "id": "github",
       "group": "dependencies",
+      "id": "github",
       "name": "GitHub",
-      "description": "Pages hosting, releases and the plugin marketplace",
-      "usedBy": ["spec-weave.com (GitHub Pages)", "Persi downloads and updates", "Claude Code plugin", "This status page"],
-      "feed": { "kind": "statuspage", "url": "https://www.githubstatus.com/api/v2/summary.json", "page": "https://www.githubstatus.com", "components": ["Pages", "Git Operations", "API Requests", "Actions", "Packages"] }
+      "description": "Releases, the status page and the plugin marketplace",
+      "usedBy": [
+        "Persi downloads and updates",
+        "spec-weave.com (GitHub Pages)",
+        "Claude Code plugin",
+        "This status page"
+      ],
+      "feed": {
+        "kind": "statuspage",
+        "url": "https://www.githubstatus.com/api/v2/summary.json",
+        "page": "https://www.githubstatus.com",
+        "components": [
+          "Pages",
+          "Git Operations",
+          "API Requests",
+          "Actions",
+          "Packages"
+        ]
+      }
     },
     {
-      "id": "cloudflare",
       "group": "dependencies",
+      "id": "copilot",
+      "name": "GitHub Copilot",
+      "description": "Copilot models and sign-in",
+      "usedBy": [
+        "Persi Copilot threads"
+      ],
+      "feed": {
+        "kind": "statuspage",
+        "url": "https://www.githubstatus.com/api/v2/summary.json",
+        "page": "https://www.githubstatus.com",
+        "components": [
+          "Copilot",
+          "Copilot AI Model Providers"
+        ],
+        "ignoreUnlisted": true
+      }
+    },
+    {
+      "group": "dependencies",
+      "id": "cloudflare",
       "name": "Cloudflare",
       "description": "DNS, CDN and Workers behind our sites",
-      "usedBy": ["spec-weave.com DNS and caching", "Connect relay", "verified-skill.com hosting", "status.spec-weave.com DNS"],
-      "feed": { "kind": "statuspage", "url": "https://www.cloudflarestatus.com/api/v2/summary.json", "page": "https://www.cloudflarestatus.com", "components": ["CDN/Cache", "Authoritative DNS", "SSL Certificate Provisioning", "DNS Updates"], "ignoreUnlisted": true }
+      "usedBy": [
+        "persi.dev DNS",
+        "Connect relay",
+        "spec-weave.com DNS and caching",
+        "verified-skill.com hosting"
+      ],
+      "feed": {
+        "kind": "statuspage",
+        "url": "https://www.cloudflarestatus.com/api/v2/summary.json",
+        "page": "https://www.cloudflarestatus.com",
+        "components": [
+          "CDN/Cache",
+          "Authoritative DNS",
+          "SSL Certificate Provisioning",
+          "DNS Updates",
+          "Workers",
+          "Durable Objects",
+          "D1",
+          "Queues"
+        ],
+        "ignoreUnlisted": true
+      }
     },
     {
+      "group": "dependencies",
+      "id": "vercel",
+      "name": "Vercel",
+      "description": "Hosting for persi.dev",
+      "usedBy": [
+        "persi.dev",
+        "Download links",
+        "Install scripts"
+      ],
+      "feed": {
+        "kind": "statuspage",
+        "url": "https://www.vercel-status.com/api/v2/summary.json",
+        "page": "https://www.vercel-status.com",
+        "components": [
+          "CDN",
+          "Functions",
+          "Routing Middleware",
+          "DNS"
+        ],
+        "ignoreUnlisted": true
+      }
+    },
+    {
+      "group": "dependencies",
+      "id": "clerk",
+      "name": "Clerk",
+      "description": "The sign-in provider",
+      "usedBy": [
+        "Sign-in with Google or Apple"
+      ],
+      "feed": {
+        "kind": "statuspage",
+        "url": "https://status.clerk.com/api/v2/summary.json",
+        "page": "https://status.clerk.com",
+        "components": [
+          "Authentication & User",
+          "Session management",
+          "Hosted UIs (Account Portal)"
+        ],
+        "ignoreUnlisted": true
+      }
+    },
+    {
+      "group": "dependencies",
       "id": "npm",
-      "group": "dependencies",
       "name": "npm",
-      "description": "The registry the CLI is published to",
-      "usedBy": ["npm package installs and updates"],
-      "feed": { "kind": "statuspage", "url": "https://status.npmjs.org/api/v2/summary.json", "page": "https://status.npmjs.org", "components": ["Package installation", "Package publishing", "www.npmjs.com website"] }
+      "description": "The registry our packages are published to",
+      "usedBy": [
+        "npm package installs and updates"
+      ],
+      "feed": {
+        "kind": "statuspage",
+        "url": "https://status.npmjs.org/api/v2/summary.json",
+        "page": "https://status.npmjs.org",
+        "components": [
+          "Package installation",
+          "Package publishing",
+          "www.npmjs.com website"
+        ]
+      }
     },
     {
-      "id": "claude",
       "group": "dependencies",
+      "id": "claude",
       "name": "Claude",
       "description": "Anthropic's API and Claude Code",
-      "usedBy": ["SpecWeave in Claude Code", "Persi Claude threads"],
-      "feed": { "kind": "statuspage", "url": "https://status.claude.com/api/v2/summary.json", "page": "https://status.claude.com", "components": ["Claude API (api.anthropic.com)", "Claude Code", "claude.ai"] }
+      "usedBy": [
+        "Persi Claude threads",
+        "SpecWeave in Claude Code"
+      ],
+      "feed": {
+        "kind": "statuspage",
+        "url": "https://status.claude.com/api/v2/summary.json",
+        "page": "https://status.claude.com",
+        "components": [
+          "Claude API (api.anthropic.com)",
+          "Claude Code",
+          "claude.ai"
+        ]
+      }
     },
     {
-      "id": "openai",
       "group": "dependencies",
+      "id": "openai",
       "name": "OpenAI",
       "description": "Codex and the OpenAI API",
-      "usedBy": ["SpecWeave in Codex", "Persi Codex threads"],
-      "feed": { "kind": "statuspage", "url": "https://status.openai.com/api/v2/summary.json", "page": "https://status.openai.com", "components": ["Responses", "Codex in ChatGPT Desktop", "Login"], "ignoreUnlisted": true }
+      "usedBy": [
+        "Persi Codex threads",
+        "SpecWeave in Codex"
+      ],
+      "feed": {
+        "kind": "statuspage",
+        "url": "https://status.openai.com/api/v2/summary.json",
+        "page": "https://status.openai.com",
+        "components": [
+          "Responses",
+          "Codex in ChatGPT Desktop",
+          "Login"
+        ],
+        "ignoreUnlisted": true
+      }
+    },
+    {
+      "group": "dependencies",
+      "id": "google",
+      "name": "Google",
+      "description": "Gemini and Antigravity",
+      "usedBy": [
+        "Persi Gemini threads",
+        "Persi Antigravity threads"
+      ],
+      "feed": {
+        "kind": "incident-list",
+        "url": "https://status.cloud.google.com/incidents.json",
+        "page": "https://status.cloud.google.com/",
+        "products": [
+          "Gemini",
+          "Antigravity",
+          "Vertex AI"
+        ]
+      }
+    },
+    {
+      "group": "dependencies",
+      "id": "xai",
+      "name": "xAI",
+      "description": "Grok Build",
+      "usedBy": [
+        "Persi Grok threads"
+      ],
+      "feed": {
+        "kind": "statuspage",
+        "url": "https://status.x.ai/api/compat/summary.json",
+        "page": "https://status.x.ai",
+        "components": [
+          "Grok Build: Terminal UI",
+          "Third-party Model Providers"
+        ],
+        "ignoreUnlisted": true
+      }
     }
   ]
 }
