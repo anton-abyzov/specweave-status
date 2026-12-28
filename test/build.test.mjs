@@ -112,14 +112,22 @@ test('the feed is valid Atom with an entry per update and escaped text', () => {
   assert.deepEqual(feedEntries(data.incidents.incidents, new Map()).map((e) => e.at), [...feedEntries(data.incidents.incidents, new Map()).map((e) => e.at)].sort().reverse());
 });
 
-test('the older page keeps its own name, data folder and every group', () => {
+test('the older page keeps vskill and the SpecWeave CLI and points to the Persi page', () => {
   const data = siteData(SITES.specweave, input());
   const page = renderPage(template, SITES.specweave);
   assert.match(page, /<title>SpecWeave Status<\/title>/);
   assert.match(page, /data-base="data\/"/);
   assert.match(page, /href="data\/status\.json"/);
-  for (const id of ['vskill-api', 'crawl-workers', 'npm-package', 'plugin', 'website']) assert.ok(data.services.services.some((s) => s.id === id), id);
+  assert.match(page, /<p class="notice">Looking for Persi\? Its status has its own page: <a href="https:\/\/status\.persi\.dev\/">status\.persi\.dev<\/a>\.<\/p>/);
+  assert.deepEqual(data.services.groups.map((g) => g.id), ['vskill', 'specweave', 'dependencies']);
+  assert.deepEqual(data.services.services.map((s) => s.id), ['vskill-platform', 'vskill-api', 'vskill-registry', 'crawl-workers', 'website', 'npm-package', 'plugin', 'github', 'cloudflare', 'npm', 'claude', 'openai']);
+  assert.deepEqual(data.status.services.map((s) => s.id), data.services.services.map((s) => s.id));
+  assert.equal(data.incidents.incidents.some((i) => ['connect', 'signin', 'updates', 'persi-home'].includes(i.serviceId)), false);
+  assert.deepEqual(Object.keys(data.history.days['2026-12-27']).sort(), data.services.services.map((s) => s.id).sort());
   assert.deepEqual(data.services.services.find((s) => s.id === 'claude').usedBy, ['SpecWeave in Claude Code']);
+  // A Persi outage no longer moves this page's level; a crawl worker outage does.
+  assert.equal(siteData(SITES.specweave, input({ connect: 'major_outage' })).status.level, 'operational');
+  assert.equal(siteData(SITES.specweave, input({ 'crawl-workers': 'major_outage' })).status.level, 'major_outage');
 });
 
 test('the stored record builds a Persi page with no old name in any label', async () => {
