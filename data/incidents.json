@@ -1161,7 +1161,7 @@
       "stage": "identified",
       "origin": "probe",
       "startedAt": "2026-11-14T06:11:42.144Z",
-      "updatedAt": "2026-12-28T08:10:33.517Z",
+      "updatedAt": "2026-12-28T08:28:35.663Z",
       "resolvedAt": null,
       "url": null
     },
@@ -1806,6 +1806,54 @@
       "url": "https://www.cloudflarestatus.com/incidents/0ocqieaifg7h"
     },
     {
+      "id": "probe:persi-install:1798445433517",
+      "serviceId": "persi-install",
+      "title": "Install scripts: Release signature (SHA256SUMS.asc): Missing from the release: v1.3.46 was published 2 hr ago",
+      "level": "major_outage",
+      "stage": "identified",
+      "origin": "probe",
+      "startedAt": "2026-12-28T07:52:54.763Z",
+      "updatedAt": "2026-12-28T08:28:35.663Z",
+      "resolvedAt": null,
+      "url": null
+    },
+    {
+      "id": "probe:downloads-windows:1798445433517",
+      "serviceId": "downloads-windows",
+      "title": "Windows download: Windows installer (x64): Missing from the release: v1.3.46 was published 2 hr ago",
+      "level": "major_outage",
+      "stage": "identified",
+      "origin": "probe",
+      "startedAt": "2026-12-28T07:52:54.763Z",
+      "updatedAt": "2026-12-28T08:28:35.663Z",
+      "resolvedAt": null,
+      "url": null
+    },
+    {
+      "id": "probe:downloads-linux:1798445433517",
+      "serviceId": "downloads-linux",
+      "title": "Linux download: AppImage (x64): Missing from the release: v1.3.46 was published 2 hr ago",
+      "level": "major_outage",
+      "stage": "identified",
+      "origin": "probe",
+      "startedAt": "2026-12-28T07:52:54.763Z",
+      "updatedAt": "2026-12-28T08:28:35.663Z",
+      "resolvedAt": null,
+      "url": null
+    },
+    {
+      "id": "probe:updates:1798445433517",
+      "serviceId": "updates",
+      "title": "Update feeds: Windows update feed: Missing from the release: v1.3.46 was published 2 hr ago",
+      "level": "major_outage",
+      "stage": "identified",
+      "origin": "probe",
+      "startedAt": "2026-12-28T07:52:54.763Z",
+      "updatedAt": "2026-12-28T08:28:35.663Z",
+      "resolvedAt": null,
+      "url": null
+    },
+    {
       "id": "written:2026-12-28-test-of-the-status-page-incident-process",
       "serviceId": "persi-docs",
       "serviceIds": [
@@ -1831,54 +1879,6 @@
           "body": "The test is over. Nothing was broken."
         }
       ]
-    },
-    {
-      "id": "probe:persi-install:1798445433517",
-      "serviceId": "persi-install",
-      "title": "Install scripts: Release signature (SHA256SUMS.asc): Missing from the release: v1.3.46 was published 2 hr ago",
-      "level": "major_outage",
-      "stage": "investigating",
-      "origin": "probe",
-      "startedAt": "2026-12-28T07:52:54.763Z",
-      "updatedAt": "2026-12-28T08:10:33.517Z",
-      "resolvedAt": null,
-      "url": null
-    },
-    {
-      "id": "probe:downloads-windows:1798445433517",
-      "serviceId": "downloads-windows",
-      "title": "Windows download: Windows installer (x64): Missing from the release: v1.3.46 was published 2 hr ago",
-      "level": "major_outage",
-      "stage": "investigating",
-      "origin": "probe",
-      "startedAt": "2026-12-28T07:52:54.763Z",
-      "updatedAt": "2026-12-28T08:10:33.517Z",
-      "resolvedAt": null,
-      "url": null
-    },
-    {
-      "id": "probe:downloads-linux:1798445433517",
-      "serviceId": "downloads-linux",
-      "title": "Linux download: AppImage (x64): Missing from the release: v1.3.46 was published 2 hr ago",
-      "level": "major_outage",
-      "stage": "investigating",
-      "origin": "probe",
-      "startedAt": "2026-12-28T07:52:54.763Z",
-      "updatedAt": "2026-12-28T08:10:33.517Z",
-      "resolvedAt": null,
-      "url": null
-    },
-    {
-      "id": "probe:updates:1798445433517",
-      "serviceId": "updates",
-      "title": "Update feeds: Windows update feed: Missing from the release: v1.3.46 was published 2 hr ago",
-      "level": "major_outage",
-      "stage": "investigating",
-      "origin": "probe",
-      "startedAt": "2026-12-28T07:52:54.763Z",
-      "updatedAt": "2026-12-28T08:10:33.517Z",
-      "resolvedAt": null,
-      "url": null
     }
   ]
 }
