@@ -1,0 +1,50 @@
+# Generated: this branch is one commit, replaced on every status check by the
+# collector in anton-abyzov/specweave-status. Edit the file there, not here.
+name: Publish
+on:
+  push:
+    branches: [site]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: true
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: .
+      - uses: actions/deploy-pages@v4
+        id: deployment
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    concurrency:
+      group: notify
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Open, update or close an issue per incident
+        run: node .github/notify.mjs .
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          NOTIFY_SINCE: '2026-12-28T00:00:00Z'
+          NOTIFY_ASSIGNEE: ${{ github.repository_owner }}
+          PAGE_URL: https://status.persi.dev/

@@ -40,6 +40,8 @@ export const SITES = {
     notice: '',
     format: 'https://github.com/anton-abyzov/persi-status#statusjson',
     omit: ['assets/logo.svg', 'favicon.svg'],
+    // The repository that serves this page gets its workflow, its notifier and its README with every push.
+    extra: [['site-persi/', ''], ['scripts/notify.mjs', '.github/notify.mjs']],
   },
 };
 
@@ -135,6 +137,7 @@ export async function build(root = new URL('../', import.meta.url)) {
     await writeFile(new URL('feed.xml', out), data.feed);
     await writeFile(new URL('index.html', out), renderPage(template, site));
     await writeFile(new URL('.nojekyll', out), '');
+    for (const [from, to] of site.extra ?? []) await cp(at(from), new URL(to, out), { recursive: true });
     console.log(`Built ${site.out}/`);
   }
 }
