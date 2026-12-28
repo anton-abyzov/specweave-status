@@ -1161,7 +1161,7 @@
       "stage": "identified",
       "origin": "probe",
       "startedAt": "2026-11-14T06:11:42.144Z",
-      "updatedAt": "2026-12-28T07:31:55.227Z",
+      "updatedAt": "2026-12-28T07:34:13.034Z",
       "resolvedAt": null,
       "url": null
     },
@@ -1813,17 +1813,22 @@
       ],
       "title": "Test of the status page incident process",
       "level": "maintenance",
-      "stage": "investigating",
+      "stage": "resolved",
       "origin": "written",
       "startedAt": "2026-12-28T07:31:00.000Z",
-      "updatedAt": "2026-12-28T07:31:00.000Z",
-      "resolvedAt": null,
+      "updatedAt": "2026-12-28T07:34:00.000Z",
+      "resolvedAt": "2026-12-28T07:34:00.000Z",
       "url": null,
       "updates": [
         {
           "at": "2026-12-28T07:31:00.000Z",
           "stage": "investigating",
           "body": "This is a test of the incident process. Nothing is broken and nothing changes for you."
+        },
+        {
+          "at": "2026-12-28T07:34:00.000Z",
+          "stage": "resolved",
+          "body": "The test is over. Nothing was broken."
         }
       ]
     }
