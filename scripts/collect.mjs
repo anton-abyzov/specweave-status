@@ -3,6 +3,7 @@
 // `--dry-run` runs every check, prints each result and writes nothing.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { applyWritten, loadIncidents, mergeWritten } from './incidents.mjs';
 import { LABELS, assetState, emptyHistory, parseIncidentList, parseStatuspage, record, rollup, rollupKnown } from '../public/model.mjs';
 
 export const TIMEOUT_MS = 15_000;
@@ -210,7 +211,8 @@ export function createProber({
 }
 
 /** Folds one round into the stored incidents and history. Pure apart from its inputs. */
-export function fold({ services, previousIncidents, history, now }) {
+export function fold({ services: probed, previousIncidents, history, now, written = [] }) {
+  const services = applyWritten(probed, written);
   // Upstream incidents: keep each one seen; when it leaves the feed it is resolved.
   const at = new Date(now).toISOString();
   const seenUpstream = new Map(services.flatMap((s) => s.upstream).map((i) => [i.id, i]));
@@ -224,12 +226,12 @@ export function fold({ services, previousIncidents, history, now }) {
     return incident;
   });
   incidents.push(...seenUpstream.values());
-  const folded = record(history, incidents, services, now);
+  const folded = record(history, mergeWritten(incidents, written), services, now);
   const status = {
     schemaVersion: 1,
     generatedAt: at,
     level: rollup(services.map((s) => s.level)),
-    services: services.map(({ upstream, probed, ...service }) => service),
+    services: services.map(({ upstream, probed, probeLevel, ...service }) => service),
   };
   return { status, history: folded.history, incidents: folded.incidents };
 }
@@ -253,7 +255,9 @@ async function main() {
   const historyPath = new URL('../data/history.json', import.meta.url);
   const incidentsPath = new URL('../data/incidents.json', import.meta.url);
   const previous = await load(incidentsPath, { schemaVersion: 1, incidents: [] });
-  const folded = fold({ services, previousIncidents: previous.incidents, history: await load(historyPath, emptyHistory()), now });
+  const written = await loadIncidents(new URL('../incidents/', import.meta.url), new Set(config.services.map((s) => s.id)));
+  for (const error of written.errors) console.error(`::warning::Skipped a written incident. ${error}`);
+  const folded = fold({ services, previousIncidents: previous.incidents, history: await load(historyPath, emptyHistory()), now, written: written.incidents });
   await writeFile(new URL('../data/status.json', import.meta.url), `${JSON.stringify(folded.status, null, 2)}\n`);
   await writeFile(historyPath, `${JSON.stringify(folded.history)}\n`);
   await writeFile(incidentsPath, `${JSON.stringify({ schemaVersion: 1, incidents: folded.incidents }, null, 2)}\n`);

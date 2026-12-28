@@ -195,23 +195,25 @@ export function record(history, incidents, results, now) {
     const note = !healthy(result.level) && result.level !== 'unknown' ? result.detail : null;
     const notes = note && !entry.notes.includes(note) && entry.notes.length < MAX_NOTES ? [...entry.notes, note] : entry.notes;
     day[result.id] = { ...entry, counts, notes };
-    if (!result.probed || result.level === 'unknown') continue;
+    // Automatic incidents follow what the probes saw, not a level raised by a written incident.
+    const seen = result.probeLevel ?? result.level;
+    if (!result.probed || seen === 'unknown') continue;
     const previous = streaks[result.id];
-    const same = previous && healthy(previous.level) === healthy(result.level);
-    const streak = { level: result.level, count: same ? previous.count + 1 : 1, since: same ? previous.since ?? now : now };
+    const same = previous && healthy(previous.level) === healthy(seen);
+    const streak = { level: seen, count: same ? previous.count + 1 : 1, since: same ? previous.since ?? now : now };
     streaks[result.id] = streak;
     const index = list.findIndex((i) => i.origin === 'probe' && i.serviceId === result.id && !i.resolvedAt);
-    if (healthy(result.level)) {
+    if (healthy(seen)) {
       if (index >= 0 && streak.count >= CONFIRMATIONS) list[index] = { ...list[index], stage: 'resolved', updatedAt: at, resolvedAt: at };
       else if (index >= 0) list[index] = { ...list[index], stage: 'monitoring', updatedAt: at };
     } else if (index >= 0) {
-      list[index] = { ...list[index], level: rollup([list[index].level, result.level]), stage: 'identified', updatedAt: at };
+      list[index] = { ...list[index], level: rollup([list[index].level, seen]), stage: 'identified', updatedAt: at };
     } else if (streak.count >= CONFIRMATIONS) {
       list.push({
         id: `probe:${result.id}:${now}`,
         serviceId: result.id,
         title: result.detail.startsWith(`${result.name}: `) ? result.detail : `${result.name}: ${result.detail}`,
-        level: result.level,
+        level: seen,
         stage: 'investigating',
         origin: 'probe',
         startedAt: new Date(streak.since).toISOString(),

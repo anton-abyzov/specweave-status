@@ -1,6 +1,29 @@
 name: Collect and publish status
 on:
   workflow_dispatch:
+    inputs:
+      message:
+        description: 'Incident update: what is broken, what still works, what to do. Leave empty to only run the checks.'
+        type: string
+      stage:
+        description: 'Stage of this update'
+        type: choice
+        default: Investigating
+        options: [Investigating, Identified, Monitoring, Resolved]
+      incident:
+        description: 'Incident to update: its file name or short name. Leave empty to start a new one.'
+        type: string
+      title:
+        description: 'New incident: title'
+        type: string
+      services:
+        description: 'New incident: affected service ids, separated by commas (for example connect, signin)'
+        type: string
+      level:
+        description: 'New incident: level'
+        type: choice
+        default: outage
+        options: [attention, partial, outage, maintenance]
   schedule:
     - cron: '*/10 * * * *'
   push:
@@ -25,6 +48,16 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
+      - name: Post the incident update
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.message != '' }}
+        run: node scripts/incidents.mjs post
+        env:
+          INCIDENT_MESSAGE: ${{ inputs.message }}
+          INCIDENT_STAGE: ${{ inputs.stage }}
+          INCIDENT_FILE: ${{ inputs.incident }}
+          INCIDENT_TITLE: ${{ inputs.title }}
+          INCIDENT_SERVICES: ${{ inputs.services }}
+          INCIDENT_LEVEL: ${{ inputs.level }}
       - name: Correct the stored record
         run: node scripts/correct-history.mjs
       - name: Run checks
@@ -36,7 +69,7 @@ jobs:
         run: |
           git config user.name 'SpecWeave Status'
           git config user.email 'status@users.noreply.github.com'
-          git add data
+          git add data incidents
           if ! git diff --cached --quiet; then
             git commit -q -m 'Record status checks'
             git pull -q --rebase origin main
