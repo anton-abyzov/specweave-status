@@ -194,7 +194,7 @@ export function record(history, incidents, results, now) {
     const counts = { ...entry.counts, [result.level]: (entry.counts[result.level] ?? 0) + 1 };
     const note = !healthy(result.level) && result.level !== 'unknown' ? result.detail : null;
     const notes = note && !entry.notes.includes(note) && entry.notes.length < MAX_NOTES ? [...entry.notes, note] : entry.notes;
-    day[result.id] = { counts, notes };
+    day[result.id] = { ...entry, counts, notes };
     if (!result.probed || result.level === 'unknown') continue;
     const previous = streaks[result.id];
     const same = previous && healthy(previous.level) === healthy(result.level);
@@ -234,7 +234,7 @@ export function serviceDays(history, id, now) {
     const checks = Object.values(counts).reduce((a, b) => a + b, 0);
     const unknown = counts.unknown ?? 0;
     const failures = checks - (counts.operational ?? 0) - (counts.maintenance ?? 0) - (counts.pending ?? 0) - unknown;
-    return { date, level: dayLevel(counts), checks, failures, unknown, notes: entry?.notes ?? [] };
+    return { date, level: dayLevel(counts), checks, failures, unknown, corrected: entry?.corrected ?? 0, notes: entry?.notes ?? [] };
   });
 }
 

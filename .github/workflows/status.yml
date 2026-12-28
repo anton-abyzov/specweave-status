@@ -25,6 +25,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
+      - name: Correct the stored record
+        run: node scripts/correct-history.mjs
       - name: Run checks
         run: node scripts/collect.mjs
         env:

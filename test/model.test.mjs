@@ -99,3 +99,117 @@ test('the public config names no raw worker addresses', async () => {
   const text = await readFile(new URL('../config/services.json', import.meta.url), 'utf8');
   assert.doesNotMatch(text, /\b\d{1,3}(\.\d{1,3}){3}\b/);
 });
+
+// --- Corrections to the stored record (scripts/correct-history.mjs) ---
+const { correct, verify, MONITORING_ERROR } = await import('../scripts/correct-history.mjs');
+const { fold } = await import('../scripts/collect.mjs');
+
+function decemberRecord() {
+  const stale = (name) => [`${name}: Redirect reached an unexpected destination`];
+  const days = {
+    '2026-12-09': { 'persi-home': { counts: { operational: 140 }, notes: [] } },
+    '2026-12-12': {
+      'persi-home': { counts: { partial_outage: 121 }, notes: stale('Persi · persi.dev') },
+      'specwithcode-home': { counts: { partial_outage: 121 }, notes: stale('SpecWithCode · specwithcode.com') },
+      'persi-download': { counts: { partial_outage: 121 }, notes: stale('Persi download page') },
+      'persi-install': { counts: { major_outage: 121 }, notes: ['Persi install script: HTTP 404'] },
+      connect: { counts: { operational: 120, partial_outage: 1 }, notes: ['Relay: HTTP 500'] },
+    },
+    '2026-12-18': {
+      'persi-install': { counts: { major_outage: 94, partial_outage: 43 }, notes: ['Persi install script: HTTP 404', ...stale('Persi install script')] },
+    },
+    '2026-12-24': {
+      'persi-home': { counts: { partial_outage: 88, operational: 50 }, notes: stale('Persi · persi.dev') },
+      'specwithcode-home': { counts: { partial_outage: 88, operational: 50 }, notes: stale('SpecWithCode · specwithcode.com') },
+    },
+    '2026-12-27': { 'specwithcode-home': { counts: { operational: 138 }, notes: [] } },
+  };
+  const probe = (serviceId, stamp, startedAt, title, level) => ({ id: `probe:${serviceId}:${stamp}`, serviceId, title, level, stage: 'resolved', origin: 'probe', startedAt, updatedAt: '2026-12-24T15:59:11.207Z', resolvedAt: '2026-12-24T15:59:11.207Z', url: null });
+  const incidents = [
+    probe('persi-home', 1796886016217, '2026-12-10T06:42:04.671Z', 'Persi · persi.dev: Persi · persi.dev: Redirect reached an unexpected destination', 'partial_outage'),
+    probe('persi-install', 1796886016217, '2026-12-10T06:42:04.671Z', 'Persi install script: Persi install script: HTTP 404', 'major_outage'),
+    probe('specwithcode-home', 1796946805689, '2026-12-10T23:43:14.618Z', 'SpecWithCode · specwithcode.com: SpecWithCode · specwithcode.com: Redirect reached an unexpected destination', 'partial_outage'),
+    probe('persi-download', 1796946805689, '2026-12-10T23:43:14.618Z', 'Persi download page: Persi download page: Redirect reached an unexpected destination', 'partial_outage'),
+    { ...probe('connect', 1, '2026-12-12T03:00:00.000Z', 'Relay: HTTP 500', 'partial_outage') },
+  ];
+  const streaks = { 'specwithcode-home': { level: 'operational', count: 490, since: Date.parse('2026-12-24T15:59:11Z') }, 'persi-home': { level: 'operational', count: 490, since: 1 } };
+  return { history: { schemaVersion: 1, days, streaks }, incidents };
+}
+
+test('the December monitoring error leaves uptime and is labelled; the real outage stays', () => {
+  const before = decemberRecord();
+  assert.ok(verify(before).length > 0);
+  const fixed = correct(before);
+  assert.equal(fixed.changed, true);
+  assert.deepEqual(verify(fixed), []);
+
+  const day = fixed.history.days['2026-12-12'];
+  assert.deepEqual(day['persi-home'], { counts: { operational: 121 }, corrected: 121, notes: [`${MONITORING_ERROR}: the check expected an old address`] });
+  assert.equal(day['specwithcode-home'], undefined);
+  assert.equal(day['old-address'].corrected, 121);
+  // The install script outage is real and untouched; so is an unrelated failure in the same window.
+  assert.deepEqual(day['persi-install'], before.history.days['2026-12-12']['persi-install']);
+  assert.deepEqual(day.connect, before.history.days['2026-12-12'].connect);
+  // December 18: the 404 part stays, the stale-address part is corrected.
+  assert.deepEqual(fixed.history.days['2026-12-18']['persi-install'].counts, { major_outage: 94, operational: 43 });
+  assert.deepEqual(fixed.history.days['2026-12-18']['persi-install'].notes, ['Persi install script: HTTP 404', `${MONITORING_ERROR}: the check expected an old address`]);
+
+  const at = Date.parse('2026-12-28T06:00:00Z');
+  assert.equal(uptime(fixed.history, 'persi-home', at), 100);
+  assert.equal(uptime(fixed.history, 'old-address', at), 100);
+  assert.ok(uptime(fixed.history, 'persi-install', at) < 20);
+  assert.equal(serviceDays(fixed.history, 'persi-home', at).find((d) => d.date === '2026-12-12').corrected, 121);
+
+  const byService = Object.fromEntries(fixed.incidents.map((i) => [i.serviceId, i]));
+  assert.equal(byService['old-address'].id, 'probe:old-address:1796946805689');
+  for (const id of ['persi-home', 'old-address', 'persi-download']) {
+    assert.match(byService[id].title, /^Monitoring error, service was up: the .+ check expected an old address$/);
+    assert.doesNotMatch(byService[id].title, /SpecWithCode/);
+  }
+  assert.equal(byService['persi-install'].title, 'Install script: HTTP 404');
+  assert.equal(byService['persi-install'].startedAt, '2026-12-10T06:42:04.671Z');
+  assert.equal(byService['persi-install'].resolvedAt, '2026-12-18T16:43:03.113Z');
+  assert.deepEqual(byService['persi-install'].updates.map((u) => u.stage), ['identified', 'resolved']);
+  assert.deepEqual(byService.connect, before.incidents[4]);
+});
+
+test('correcting twice changes nothing, and the collector does not recompute over it', () => {
+  const fixed = correct(decemberRecord());
+  const again = correct(fixed);
+  assert.equal(again.changed, false);
+  assert.deepEqual(again.history, fixed.history);
+  assert.deepEqual(again.incidents, fixed.incidents);
+
+  // A collection round under the new id: old days stay as corrected, the streak
+  // carries over, and nothing opens or resolves.
+  const at = Date.parse('2026-12-28T06:00:00Z');
+  const services = ['persi-home', 'old-address', 'persi-download', 'persi-install'].map((id) => ({ id, name: id, level: 'operational', detail: 'ok', components: [], upstream: [], probed: true }));
+  const folded = fold({ services, previousIncidents: fixed.incidents, history: fixed.history, now: at });
+  for (const date of ['2026-12-12', '2026-12-18', '2026-12-24']) assert.deepEqual(folded.history.days[date], fixed.history.days[date]);
+  assert.deepEqual(folded.incidents, fixed.incidents);
+  assert.deepEqual(folded.history.streaks['old-address'], { level: 'operational', count: 491, since: Date.parse('2026-12-24T15:59:11Z') });
+  assert.equal('specwithcode-home' in folded.history.streaks, false);
+  assert.deepEqual(verify({ history: folded.history, incidents: folded.incidents }), []);
+});
+
+test('the stored record survives the id change with no lost day and no spurious incident', async () => {
+  const read = async (name) => JSON.parse(await readFile(new URL(`../data/${name}.json`, import.meta.url), 'utf8'));
+  let history;
+  let stored;
+  try { [history, stored] = [await read('history'), await read('incidents')]; } catch { return; }
+  const config = JSON.parse(await readFile(new URL('../config/services.json', import.meta.url), 'utf8'));
+  const fixed = correct({ history, incidents: stored.incidents });
+  assert.deepEqual(Object.keys(fixed.history.days), Object.keys(history.days));
+  assert.equal(fixed.incidents.length, stored.incidents.length);
+  assert.equal(new Set(fixed.incidents.map((i) => i.id)).size, fixed.incidents.length);
+  const total = (h, ids) => Object.values(h.days).reduce((sum, day) => sum + ids.reduce((n, id) => n + Object.values(day[id]?.counts ?? {}).reduce((a, b) => a + b, 0), 0), 0);
+  assert.equal(total(fixed.history, ['old-address']), total(history, ['specwithcode-home', 'old-address']));
+  for (const id of ['persi-home', 'persi-download', 'persi-install', 'connect', 'signin']) assert.equal(total(fixed.history, [id]), total(history, [id]), id);
+
+  const now = Date.parse(Object.keys(history.days).sort().at(-1) + 'T23:00:00Z');
+  const open = (list) => list.filter((i) => !i.resolvedAt).map((i) => i.id).sort();
+  const services = config.services.filter((s) => s.checks && s.group === 'persi').map((s) => ({ id: s.id, name: s.name, level: 'operational', detail: 'ok', components: [], upstream: [], probed: true }));
+  const folded = fold({ services, previousIncidents: fixed.incidents, history: fixed.history, now });
+  assert.deepEqual(open(folded.incidents), open(fixed.incidents));
+  assert.equal(folded.incidents.length, fixed.incidents.length);
+});
