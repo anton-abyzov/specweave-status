@@ -201,16 +201,58 @@ test('the stored record survives the id change with no lost day and no spurious 
   const config = JSON.parse(await readFile(new URL('../config/services.json', import.meta.url), 'utf8'));
   const fixed = correct({ history, incidents: stored.incidents });
   assert.deepEqual(Object.keys(fixed.history.days), Object.keys(history.days));
-  assert.equal(fixed.incidents.length, stored.incidents.length);
+  // The four mistaken outages of the late v1.3.46 release become one record.
+  const mistaken = stored.incidents.filter((i) => i.origin === 'probe' && i.title.includes('Missing from the release: v1.3.46')).length;
+  assert.equal(fixed.incidents.length, stored.incidents.length - mistaken + (mistaken ? 1 : 0));
   assert.equal(new Set(fixed.incidents.map((i) => i.id)).size, fixed.incidents.length);
   const total = (h, ids) => Object.values(h.days).reduce((sum, day) => sum + ids.reduce((n, id) => n + Object.values(day[id]?.counts ?? {}).reduce((a, b) => a + b, 0), 0), 0);
   assert.equal(total(fixed.history, ['old-address']), total(history, ['specwithcode-home', 'old-address']));
-  for (const id of ['persi-home', 'persi-download', 'persi-install', 'connect', 'signin']) assert.equal(total(fixed.history, [id]), total(history, [id]), id);
+  for (const id of ['persi-home', 'persi-download', 'persi-install', 'connect', 'signin', 'downloads-windows', 'downloads-linux', 'updates']) assert.equal(total(fixed.history, [id]), total(history, [id]), id);
 
   const now = Date.parse(Object.keys(history.days).sort().at(-1) + 'T23:00:00Z');
   const open = (list) => list.filter((i) => !i.resolvedAt).map((i) => i.id).sort();
-  const services = config.services.filter((s) => s.checks && s.group === 'persi').map((s) => ({ id: s.id, name: s.name, level: 'operational', detail: 'ok', components: [], upstream: [], probed: true }));
+  const services = config.services.filter((s) => s.checks && s.group === 'persi').map((s) => ({ id: s.id, name: s.name, level: 'operational', detail: 'ok', components: [], upstream: [], probed: true }))
+    // The late v1.3.46 release is still late in this round.
+    .map((s) => (['persi-install', 'downloads-windows', 'downloads-linux', 'updates'].includes(s.id) ? { ...s, level: 'degraded', detail: 'Serving v1.3.45', late: true, lateRelease: 'v1.3.46' } : s));
   const folded = fold({ services, previousIncidents: fixed.incidents, history: fixed.history, now });
   assert.deepEqual(open(folded.incidents), open(fixed.incidents));
-  assert.equal(folded.incidents.length, fixed.incidents.length);
+  // A round may drop records that have aged out of the window, and adds none.
+  assert.ok(folded.incidents.length <= fixed.incidents.length);
+  assert.ok(folded.incidents.every((i) => fixed.incidents.some((f) => f.id === i.id)));
+});
+
+test('the late v1.3.46 release is one Needs attention record and no longer an outage', () => {
+  const note = (name, hours) => `${name}: Missing from the release: v1.3.46 was published ${hours} hr ago`;
+  const ids = ['persi-install', 'downloads-windows', 'downloads-linux', 'updates'];
+  const history = {
+    schemaVersion: 1,
+    days: { '2026-12-28': Object.fromEntries([...ids.map((id) => [id, { counts: { operational: 31, pending: 11, major_outage: 27 }, notes: [note('File', 2), note('File', 3)] }]), ['connect', { counts: { operational: 60, major_outage: 2 }, notes: ['Relay: HTTP 503'] }]]) },
+    streaks: Object.fromEntries([...ids.map((id) => [id, { level: 'major_outage', count: 27, since: 1 }]), ['connect', { level: 'operational', count: 9, since: 2 }]]),
+  };
+  const incidents = [
+    ...ids.map((id, n) => ({ id: `probe:${id}:1`, serviceId: id, title: `Row: ${note('File', 2)}`, level: 'major_outage', stage: 'identified', origin: 'probe', startedAt: `2026-12-28T07:52:5${n}.000Z`, updatedAt: '2026-12-28T12:48:21.915Z', resolvedAt: null, url: null })),
+    { id: 'probe:connect:2', serviceId: 'connect', title: 'Connect relay: HTTP 503', level: 'major_outage', stage: 'resolved', origin: 'probe', startedAt: '2026-12-28T03:00:00.000Z', updatedAt: '2026-12-28T03:30:00.000Z', resolvedAt: '2026-12-28T03:30:00.000Z', url: null },
+  ];
+  const fixed = correct({ history, incidents });
+  assert.equal(fixed.changed, true);
+  for (const id of ids) {
+    const entry = fixed.history.days['2026-12-28'][id];
+    assert.deepEqual(entry.counts, { operational: 31, pending: 11, late: 27 });
+    assert.equal(entry.corrected, 27);
+    assert.deepEqual(entry.notes, ['Late release, service was up: v1.3.46 had no Windows or Linux files and v1.3.45 was served']);
+    assert.equal(uptime(fixed.history, id, Date.parse('2026-12-28T23:00:00Z')), 100);
+    assert.equal(fixed.history.streaks[id], undefined);
+  }
+  // A real outage on the same day is untouched.
+  assert.deepEqual(fixed.history.days['2026-12-28'].connect, history.days['2026-12-28'].connect);
+  assert.deepEqual(fixed.history.streaks.connect, history.streaks.connect);
+  assert.deepEqual(fixed.incidents.map((i) => i.id), ['probe:connect:2', 'release:v1.3.46']);
+  const record = fixed.incidents[1];
+  assert.deepEqual([record.level, record.origin, record.resolvedAt, record.startedAt, record.serviceIds], ['degraded', 'release', null, '2026-12-28T07:52:50.000Z', ids]);
+  assert.equal(record.replaces.length, 4);
+  assert.match(record.updates[0].body, /nothing was down/);
+  // Twice is the same as once.
+  const again = correct({ history: fixed.history, incidents: fixed.incidents });
+  assert.equal(again.changed, false);
+  assert.deepEqual(again.incidents, fixed.incidents);
 });

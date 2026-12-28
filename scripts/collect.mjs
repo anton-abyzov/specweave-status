@@ -4,7 +4,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { applyWritten, loadIncidents, mergeWritten } from './incidents.mjs';
-import { LABELS, assetState, emptyHistory, parseIncidentList, parseStatuspage, record, rollup, rollupKnown } from '../public/model.mjs';
+import { LABELS, assetState, emptyHistory, healthy, parseIncidentList, parseStatuspage, record, rollup, rollupKnown } from '../public/model.mjs';
 
 export const TIMEOUT_MS = 15_000;
 export const SLOW_MS = 6_000;
@@ -40,7 +40,7 @@ export function createProber({
     const response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(TIMEOUT_MS), ...init, headers });
     const body = init.method === 'HEAD' || init.discardBody ? '' : await response.text();
     if (init.discardBody) await response.body?.cancel().catch(() => {});
-    return { url: response.url, status: response.status, ok: response.ok, body, ms: Math.round(clock() - started) };
+    return { url: response.url, status: response.status, ok: response.ok, location: response.headers?.get?.('location') ?? null, body, ms: Math.round(clock() - started) };
   }
 
   /** One retry: a single dropped connection from a CI runner is not an outage. */
@@ -71,6 +71,25 @@ export function createProber({
       })());
     }
     return releases.get(repo);
+  }
+
+  const lists = new Map();
+  /** The newest stable release that carries a file, as the app's updater finds it; null when none does or the list cannot be read. */
+  function releaseWith(repo, asset) {
+    if (!lists.has(repo)) {
+      lists.set(repo, (async () => {
+        try {
+          const response = await fetchWithRetry(`https://api.github.com/repos/${repo}/releases?per_page=30`);
+          const json = response.ok ? JSON.parse(response.body) : null;
+          return Array.isArray(json) ? json : null;
+        } catch {
+          return null;
+        }
+      })());
+    }
+    return lists.get(repo).then((list) => list
+      ?.find((entry) => !entry?.draft && !entry?.prerelease && typeof entry?.tag_name === 'string' && (entry.assets ?? []).some((a) => a?.name === asset))
+      ?.tag_name ?? null);
   }
 
   /**
@@ -110,9 +129,38 @@ export function createProber({
     return result(check, 'operational', `Passed ${ago(age)}`, response.ms);
   }
 
-  async function probeUrl(check) {
-    const init = check.kind === 'download' ? { headers: { range: 'bytes=0-0' }, discardBody: true } : {};
-    const response = await fetchWithRetry(check.url, init);
+  const fetchCheck = (check) => fetchWithRetry(check.url, check.kind === 'download' ? { headers: { range: 'bytes=0-0' }, discardBody: true } : {});
+  const probeUrl = async (check) => judge(check, await fetchCheck(check));
+
+  /**
+   * A file the newest release still lacks past the limit. While an earlier
+   * release serves it, the release is late and the service is up: that needs
+   * attention, and is an outage only when no release serves the file or the
+   * address fails.
+   */
+  async function probeLate(check, release, repo) {
+    const published = `${release.tag} was published ${ago(now() - Date.parse(release.publishedAt))}`;
+    let url = check.url;
+    let tag = null;
+    if (url.includes('/releases/latest/download/')) {
+      // "latest" has no such file; the updater falls back to the newest release that does.
+      tag = await releaseWith(repo, check.asset);
+      if (!tag || tag === release.tag) return result(check, 'major_outage', `No release serves this file: ${published}`);
+      url = `https://github.com/${repo}/releases/download/${tag}/${check.asset}`;
+    }
+    const response = await fetchCheck({ ...check, url });
+    const outcome = judge({ ...check, url, expectedUrl: undefined }, response);
+    if (outcome.level !== 'operational' && outcome.level !== 'degraded') return outcome;
+    if (!tag) {
+      // A download address redirects to the release it serves; the first hop names it.
+      const hop = await fetchWithRetry(url, { redirect: 'manual', discardBody: true });
+      tag = new RegExp(`^https://github\\.com/${repo}/releases/download/([^/]+)/`).exec(hop.location ?? '')?.[1] ?? null;
+    }
+    if (!tag || tag === release.tag) return result(check, 'major_outage', `No release serves this file: ${published}`);
+    return { ...result(check, 'degraded', `Serving ${tag}: ${release.tag} does not have this file yet`, response.ms), late: true, lateRelease: release.tag };
+  }
+
+  function judge(check, response) {
     if (!response.ok) {
       return result(check, response.status >= 500 || response.status === 404 ? 'major_outage' : 'partial_outage', `HTTP ${response.status}`, response.ms);
     }
@@ -164,17 +212,15 @@ export function createProber({
       if (check.kind === 'workflow') return await probeWorkflow(check);
       if (check.asset) {
         // Some files are attached after the release is published. Inside the limit
-        // that is a pending release, not an outage; past it the file is missing.
-        const release = await latestRelease(check.repo ?? releaseRepo);
+        // that is a pending release; past it the release is late.
+        const repo = check.repo ?? releaseRepo;
+        const release = await latestRelease(repo);
         const state = assetState(release, check.asset, now());
-        if (state === 'pending' || state === 'missing') {
-          const published = `${release.tag} was published ${ago(now() - Date.parse(release.publishedAt))}`;
-          return state === 'pending'
-            ? result(check, 'pending', `Not attached yet: ${published}`)
-            : result(check, 'major_outage', `Missing from the release: ${published}`);
-        }
+        if (state === 'pending') return result(check, 'pending', `Not attached yet: ${release.tag} was published ${ago(now() - Date.parse(release.publishedAt))}`);
+        outcome = state === 'missing' ? await probeLate(check, release, repo) : await probeUrl(check);
+      } else {
+        outcome = await probeUrl(check);
       }
-      outcome = await probeUrl(check);
     } catch (error) {
       const timeout = error?.name === 'TimeoutError' || error?.name === 'AbortError';
       outcome = result(check, 'major_outage', timeout ? 'Timed out' : 'Connection failed');
@@ -208,11 +254,44 @@ export function createProber({
       const worst = components.find((c) => c.level === level && level !== 'operational');
       let detail = components.length === 1 ? components[0].detail : `All ${components.length} checks passing`;
       if (worst) detail = components.length === 1 ? worst.detail : `${worst.name}: ${worst.detail}`;
-      return { id: service.id, name: service.name, level, detail, components, upstream: [], probed: true };
+      // Late release files and nothing else wrong: the service is up on an earlier release.
+      const down = components.filter((c) => !healthy(c.level) && c.level !== 'unknown');
+      const late = down.length > 0 && down.every((c) => c.late) ? { late: true, lateRelease: down[0].lateRelease } : {};
+      return { id: service.id, name: service.name, level, detail, components: components.map(({ late: _late, lateRelease, ...c }) => c), upstream: [], probed: true, ...late };
     }));
   }
 
-  return { probe, readFeed, round, latestRelease };
+  return { probe, readFeed, round, latestRelease, releaseWith };
+}
+
+export const lateTitle = (tag) => `${tag} is not out for every platform yet`;
+
+/**
+ * One incident per late release, however many rows it touches. It opens when a
+ * row first reads late, gathers the rows that follow, and closes when none is
+ * late any more and each of them is up.
+ */
+export function foldLate(incidents, services, now) {
+  const at = new Date(now).toISOString();
+  const byId = new Map(services.map((service) => [service.id, service]));
+  const lateBy = new Map();
+  for (const service of services.filter((s) => s.late && s.lateRelease)) lateBy.set(service.lateRelease, [...(lateBy.get(service.lateRelease) ?? []), service.id]);
+  const list = incidents.map((incident) => {
+    if (incident.origin !== 'release' || incident.resolvedAt) return incident;
+    const ids = lateBy.get(incident.release);
+    if (ids) {
+      lateBy.delete(incident.release);
+      return { ...incident, serviceIds: [...new Set([...incident.serviceIds, ...ids])], updatedAt: at };
+    }
+    const up = incident.serviceIds.every((id) => !byId.has(id) || healthy(byId.get(id).probeLevel ?? byId.get(id).level));
+    if (!up) return incident;
+    const updates = incident.updates ? { updates: [...incident.updates, { at, stage: 'resolved', body: `The files of ${incident.release} are attached, or a newer release replaced it.` }] } : {};
+    return { ...incident, ...updates, stage: 'resolved', updatedAt: at, resolvedAt: at };
+  });
+  for (const [tag, ids] of lateBy) {
+    list.push({ id: `release:${tag}`, release: tag, serviceId: ids[0], serviceIds: ids, title: lateTitle(tag), level: 'degraded', stage: 'identified', origin: 'release', startedAt: at, updatedAt: at, resolvedAt: null, url: null });
+  }
+  return list;
 }
 
 /** Folds one round into the stored incidents and history. Pure apart from its inputs. */
@@ -235,11 +314,12 @@ export function fold({ services: probed, previousIncidents, history, now, writte
   });
   incidents.push(...seenUpstream.values());
   const folded = record(history, mergeWritten(incidents, written, broken), services, now);
+  folded.incidents = foldLate(folded.incidents, services, now);
   const status = {
     schemaVersion: 1,
     generatedAt: at,
     level: rollup(services.map((s) => s.level)),
-    services: services.map(({ upstream, probed, probeLevel, probeDetail, ...service }) => service),
+    services: services.map(({ upstream, probed, probeLevel, probeDetail, late, lateRelease, ...service }) => service),
   };
   return { status, history: folded.history, incidents: folded.incidents };
 }

@@ -50,6 +50,6 @@ Checks run about every 10 minutes from GitHub Actions. A run can start late, so 
 | `services[].components` | The single checks behind a service, or a provider's components. |
 | `incidents` | Open incidents only: `id`, `serviceId`, `serviceIds` (written ones), `title`, `level`, `stage`, `origin` (`probe`, `written` or `upstream`), `startedAt`, `updatedAt`, `url`. |
 
-Levels, best to worst: `operational`, `pending` (a file is not attached to the newest release yet; counts as up for 2 hours), `maintenance`, `unknown` (not checked), `degraded` (needs attention), `partial_outage`, `major_outage`.
+Levels, best to worst: `operational`, `pending` (a file is not attached to the newest release yet; counts as up for 2 hours; after that the row is `degraded` with the detail "Serving v<earlier version>" while an earlier release still serves the file, and an outage only when none does), `maintenance`, `unknown` (not checked), `degraded` (needs attention), `partial_outage`, `major_outage`.
 
 Service ids are stable. `history.json` holds 90 days of daily counts per service; `incidents.json` holds open and past incidents with their written updates.
