@@ -147,7 +147,7 @@ export function correct({ history, incidents }) {
       updates: [{
         at: startedAt,
         stage: 'identified',
-        body: `${LATE.tag} was published on December 28, 2026 at 05:50 UTC without its Windows and Linux files. Downloads, install scripts and updates kept serving ${LATE.served}, so nothing was down. Until ${updatedAt.slice(11, 16)} UTC this page showed four outages for it. That was wrong: a late release needs attention and is not an outage. The record is corrected and the four alerts are this one.`,
+        body: `${LATE.tag} was published on December 28, 2026 at 05:50 UTC without its Windows and Linux files. Downloads, install scripts and updates kept serving ${LATE.served}, so nothing was down. Until ${updatedAt.slice(0, 16).replace('T', ' ')} UTC this page showed four outages for it. That was wrong: a late release needs attention and is not an outage. The record is corrected and the four alerts are this one.`,
       }, ...(existing?.updates ?? [])],
       replaces: mistaken.map((i) => i.id),
     };

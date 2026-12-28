@@ -75,7 +75,7 @@ export function createProber({
 
   const lists = new Map();
   /** The newest stable release that carries a file, as the app's updater finds it; null when none does or the list cannot be read. */
-  function releaseWith(repo, asset) {
+  function releaseList(repo) {
     if (!lists.has(repo)) {
       lists.set(repo, (async () => {
         try {
@@ -87,9 +87,14 @@ export function createProber({
         }
       })());
     }
-    return lists.get(repo).then((list) => list
-      ?.find((entry) => !entry?.draft && !entry?.prerelease && typeof entry?.tag_name === 'string' && (entry.assets ?? []).some((a) => a?.name === asset))
-      ?.tag_name ?? null);
+    return lists.get(repo);
+  }
+  const carries = (entry, asset) => !entry?.draft && !entry?.prerelease && typeof entry?.tag_name === 'string' && (entry.assets ?? []).some((a) => a?.name === asset);
+  const releaseWith = async (repo, asset) => (await releaseList(repo))?.find((entry) => carries(entry, asset))?.tag_name ?? null;
+  /** Whether a tag is a stable release that carries the file; null when the list cannot be read. */
+  async function stableWith(repo, tag, asset) {
+    const list = await releaseList(repo);
+    return list ? list.some((entry) => entry?.tag_name === tag && carries(entry, asset)) : null;
   }
 
   /**
@@ -154,7 +159,10 @@ export function createProber({
     if (!tag) {
       // A download address redirects to the release it serves; the first hop names it.
       const hop = await fetchWithRetry(url, { redirect: 'manual', discardBody: true });
-      tag = new RegExp(`^https://github\\.com/${repo}/releases/download/([^/]+)/`).exec(hop.location ?? '')?.[1] ?? null;
+      const prefix = `https://github.com/${repo}/releases/download/`;
+      const [served, file, ...rest] = hop.status >= 300 && hop.status < 400 && hop.location?.startsWith(prefix) ? hop.location.slice(prefix.length).split('/') : [];
+      // Only this file, from a stable release: a preview or another file is not a working download.
+      if (served && file === check.asset && rest.length === 0 && (await stableWith(repo, served, check.asset)) !== false) tag = served;
     }
     if (!tag || tag === release.tag) return result(check, 'major_outage', `No release serves this file: ${published}`);
     return { ...result(check, 'degraded', `Serving ${tag}: ${release.tag} does not have this file yet`, response.ms), late: true, lateRelease: release.tag };
@@ -216,6 +224,8 @@ export function createProber({
         const repo = check.repo ?? releaseRepo;
         const release = await latestRelease(repo);
         const state = assetState(release, check.asset, now());
+        // The release could not be read: the address decides, and nothing about a late release is settled this round.
+        if (state === 'unknown') return { ...(await probeUrl(check)), releaseUnknown: true };
         if (state === 'pending') return result(check, 'pending', `Not attached yet: ${release.tag} was published ${ago(now() - Date.parse(release.publishedAt))}`);
         outcome = state === 'missing' ? await probeLate(check, release, repo) : await probeUrl(check);
       } else {
@@ -257,7 +267,8 @@ export function createProber({
       // Late release files and nothing else wrong: the service is up on an earlier release.
       const down = components.filter((c) => !healthy(c.level) && c.level !== 'unknown');
       const late = down.length > 0 && down.every((c) => c.late) ? { late: true, lateRelease: down[0].lateRelease } : {};
-      return { id: service.id, name: service.name, level, detail, components: components.map(({ late: _late, lateRelease, ...c }) => c), upstream: [], probed: true, ...late };
+      const blind = components.some((c) => c.releaseUnknown) ? { releaseUnknown: true } : {};
+      return { id: service.id, name: service.name, level, detail, components: components.map(({ late: _late, lateRelease, releaseUnknown, ...c }) => c), upstream: [], probed: true, ...late, ...blind };
     }));
   }
 
@@ -281,15 +292,20 @@ export function foldLate(incidents, services, now) {
     const ids = lateBy.get(incident.release);
     if (ids) {
       lateBy.delete(incident.release);
-      return { ...incident, serviceIds: [...new Set([...incident.serviceIds, ...ids])], updatedAt: at };
+      return { ...incident, serviceIds: [...new Set([...incident.serviceIds, ...ids])], updatedAt: at, clear: 0 };
     }
-    const up = incident.serviceIds.every((id) => !byId.has(id) || healthy(byId.get(id).probeLevel ?? byId.get(id).level));
-    if (!up) return incident;
+    // Settled for a row when it is up, or late on a newer release; never while the release could not be read.
+    const settled = (s) => !s || (!s.releaseUnknown && (healthy(s.probeLevel ?? s.level) || (s.late && s.lateRelease !== incident.release)));
+    if (!incident.serviceIds.every((id) => settled(byId.get(id)))) return incident.clear ? { ...incident, clear: 0 } : incident;
+    // Two clear rounds in a row, as for every other incident.
+    if ((incident.clear ?? 0) + 1 < 2) return { ...incident, clear: (incident.clear ?? 0) + 1 };
     const updates = incident.updates ? { updates: [...incident.updates, { at, stage: 'resolved', body: `The files of ${incident.release} are attached, or a newer release replaced it.` }] } : {};
     return { ...incident, ...updates, stage: 'resolved', updatedAt: at, resolvedAt: at };
   });
   for (const [tag, ids] of lateBy) {
-    list.push({ id: `release:${tag}`, release: tag, serviceId: ids[0], serviceIds: ids, title: lateTitle(tag), level: 'degraded', stage: 'identified', origin: 'release', startedAt: at, updatedAt: at, resolvedAt: null, url: null });
+    // A release that turns late again after its record closed gets a new record, and so a new alert.
+    const id = list.some((incident) => incident.id === `release:${tag}`) ? `release:${tag}:${now}` : `release:${tag}`;
+    list.push({ id, release: tag, serviceId: ids[0], serviceIds: ids, title: lateTitle(tag), level: 'degraded', stage: 'identified', origin: 'release', startedAt: at, updatedAt: at, resolvedAt: null, url: null });
   }
   return list;
 }
@@ -319,7 +335,7 @@ export function fold({ services: probed, previousIncidents, history, now, writte
     schemaVersion: 1,
     generatedAt: at,
     level: rollup(services.map((s) => s.level)),
-    services: services.map(({ upstream, probed, probeLevel, probeDetail, late, lateRelease, ...service }) => service),
+    services: services.map(({ upstream, probed, probeLevel, probeDetail, late, lateRelease, releaseUnknown, ...service }) => service),
   };
   return { status, history: folded.history, incidents: folded.incidents };
 }
