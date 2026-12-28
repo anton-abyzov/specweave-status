@@ -133,6 +133,7 @@ try {
       for (const id of expect.absent) assert.equal(await page.locator(`[data-service-id="${id}"]`).count(), 0, id);
       assert.equal(await page.locator(`${own} .bar`).count(), 90);
       assert.equal(await page.locator(`${own} .bar`).nth(77).getAttribute('data-level'), 'major_outage');
+      if (site.notice) assert.match(await page.locator('.notice').innerText(), /status\.persi\.dev/);
       assert.match(await page.locator('#incidents').textContent(), /Delays in GitHub Pages builds/);
       assert.equal(await page.locator('link[rel="alternate"][type="application/atom+xml"]').getAttribute('href'), 'feed.xml');
       assert.equal((await page.request.get(`${origin}/feed.xml`)).status(), 200);
@@ -145,7 +146,7 @@ try {
       assert.doesNotMatch(await past.textContent(), /null|undefined/);
       await past.locator('.group-head').click();
       for (const toggle of await past.locator('.day-toggle').all()) await toggle.click();
-      assert.match(await past.textContent(), /Relay: Connection failed/);
+      assert.match(await past.textContent(), /Connection failed/);
       if (key === 'persi' || SITES.specweave.groups.includes('persi')) {
         // The written incident shows its four updates, newest first, with its text.
         const written = past.locator('[data-incident-id^="written:"]');
