@@ -1,0 +1,25 @@
+name: Linux install check
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 5 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: linux-install
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Download, verify and dry-run the Linux installers
+        run: sh scripts/linux-install-check.sh 2>&1 | tee linux-install.log
+        shell: bash -eo pipefail {0}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-install-log
+          path: linux-install.log
+          if-no-files-found: warn

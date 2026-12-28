@@ -320,6 +320,29 @@
       ]
     },
     {
+      "id": "linux-install",
+      "group": "persi",
+      "name": "Linux install",
+      "description": "A daily run on a Linux machine: downloads the AppImage, the deb package and the server installer, verifies the release signature and each checksum, and runs both installers without installing",
+      "dependsOn": [
+        "github",
+        "vercel"
+      ],
+      "usedBy": [
+        "Installing Persi on Linux desktops and servers"
+      ],
+      "checks": [
+        {
+          "id": "daily",
+          "name": "Daily install check",
+          "kind": "workflow",
+          "repo": "anton-abyzov/specweave-status",
+          "workflow": "linux-install.yml",
+          "maxAgeHours": 36
+        }
+      ]
+    },
+    {
       "id": "updates",
       "group": "persi",
       "name": "Update feeds",
