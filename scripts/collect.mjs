@@ -102,6 +102,7 @@ export function createProber({
     const run = JSON.parse(response.body).workflow_runs?.[0];
     if (!run) return result(check, 'unknown', 'No run yet', response.ms);
     const age = now() - Date.parse(run.updated_at);
+    if (!Number.isFinite(age)) return result(check, 'unknown', 'Run history has no date', response.ms);
     if (run.conclusion !== 'success') return result(check, 'partial_outage', `Last run failed ${ago(age)}`, response.ms);
     if (age > (check.maxAgeHours ?? 36) * 3600000) return result(check, 'unknown', `Last run was ${ago(age)}`, response.ms);
     return result(check, 'operational', `Passed ${ago(age)}`, response.ms);
@@ -142,6 +143,8 @@ export function createProber({
       case 'json': {
         const json = JSON.parse(response.body);
         if (check.expectKey && !(check.expectKey in json)) return result(check, 'partial_outage', `Missing "${check.expectKey}"`, response.ms);
+        // A store answers 200 with an empty list once a listing is gone.
+        if (check.expectNonEmpty && !(Array.isArray(json[check.expectNonEmpty]) && json[check.expectNonEmpty].length > 0)) return result(check, 'partial_outage', check.emptyDetail ?? `"${check.expectNonEmpty}" is empty`, response.ms);
         const off = (check.expectTrue ?? []).find((path) => valueAt(json, path) !== true);
         if (off) return result(check, 'partial_outage', `"${off}" is not true`, response.ms);
         if (slow) return result(check, 'degraded', `Slow response (${timing})`, response.ms);
@@ -211,7 +214,7 @@ export function createProber({
 }
 
 /** Folds one round into the stored incidents and history. Pure apart from its inputs. */
-export function fold({ services: probed, previousIncidents, history, now, written = [] }) {
+export function fold({ services: probed, previousIncidents, history, now, written = [], broken = [] }) {
   const services = applyWritten(probed, written);
   // Upstream incidents: keep each one seen; when it leaves the feed it is resolved.
   const at = new Date(now).toISOString();
@@ -226,12 +229,12 @@ export function fold({ services: probed, previousIncidents, history, now, writte
     return incident;
   });
   incidents.push(...seenUpstream.values());
-  const folded = record(history, mergeWritten(incidents, written), services, now);
+  const folded = record(history, mergeWritten(incidents, written, broken), services, now);
   const status = {
     schemaVersion: 1,
     generatedAt: at,
     level: rollup(services.map((s) => s.level)),
-    services: services.map(({ upstream, probed, probeLevel, ...service }) => service),
+    services: services.map(({ upstream, probed, probeLevel, probeDetail, ...service }) => service),
   };
   return { status, history: folded.history, incidents: folded.incidents };
 }
@@ -257,7 +260,7 @@ async function main() {
   const previous = await load(incidentsPath, { schemaVersion: 1, incidents: [] });
   const written = await loadIncidents(new URL('../incidents/', import.meta.url), new Set(config.services.map((s) => s.id)));
   for (const error of written.errors) console.error(`::warning::Skipped a written incident. ${error}`);
-  const folded = fold({ services, previousIncidents: previous.incidents, history: await load(historyPath, emptyHistory()), now, written: written.incidents });
+  const folded = fold({ services, previousIncidents: previous.incidents, history: await load(historyPath, emptyHistory()), now, written: written.incidents, broken: written.broken });
   await writeFile(new URL('../data/status.json', import.meta.url), `${JSON.stringify(folded.status, null, 2)}\n`);
   await writeFile(historyPath, `${JSON.stringify(folded.history)}\n`);
   await writeFile(incidentsPath, `${JSON.stringify({ schemaVersion: 1, incidents: folded.incidents }, null, 2)}\n`);

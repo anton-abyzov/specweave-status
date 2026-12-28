@@ -3,7 +3,7 @@
 //   dist-persi/  status.persi.dev (Persi and the providers it runs on)
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { rollupKnown } from '../public/model.mjs';
+import { rollup } from '../public/model.mjs';
 import { atomFeed } from './feed.mjs';
 
 const link = (href, text) => `<a href="${href}">${text}</a>`;
@@ -77,7 +77,7 @@ export function siteData(site, { config, status, history, incidents }) {
       generatedAt: status.generatedAt,
       staleAfterSeconds: 45 * 60,
       page: site.url,
-      level: rollupKnown(own),
+      level: rollup(own),
       services: rows,
       incidents: kept.filter((incident) => !incident.resolvedAt).map(({ updates, ...incident }) => incident),
     };

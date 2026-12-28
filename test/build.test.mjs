@@ -80,6 +80,9 @@ test('status.json follows the documented format and judges Persi alone', () => {
   assert.equal('updates' in calm.incidents[0], false);
   assert.equal(siteData(SITES.persi, input({ connect: 'major_outage' })).status.level, 'major_outage');
   assert.equal(siteData(SITES.persi, input({ stores: 'degraded' })).status.level, 'degraded');
+  // A Persi row that could not be checked shows in the level, as it does in the page's headline; a provider's does not.
+  assert.equal(siteData(SITES.persi, input({ connect: 'unknown' })).status.level, 'unknown');
+  assert.equal(siteData(SITES.persi, input({ github: 'unknown' })).status.level, 'operational');
   for (const id of config.services.filter((s) => s.group === 'persi').flatMap((s) => [s.id, ...s.checks.map((c) => c.id)])) assert.doesNotMatch(id, /specwithcode|studio/i, id);
   assert.equal(siteData(SITES.persi, { ...input(), status: null }).status, null);
 });
@@ -93,7 +96,10 @@ test('the feed is valid Atom with an entry per update and escaped text', () => {
   // Written: 2 updates. Automatic: connect start and end, updates start. Upstream and monitoring errors stay out.
   assert.equal(entries.length, 5);
   for (const entry of entries) for (const tag of ['<id>', '<title>', '<updated>', '<content type="text">']) assert.ok(entry.includes(tag), tag);
-  assert.equal(new Set(entries.map((e) => /<id>(.*?)<\/id>/.exec(e)[1])).size, 5);
+  const ids = entries.map((e) => /<id>(.*?)<\/id>/.exec(e)[1]);
+  assert.equal(new Set(ids).size, 5);
+  // A valid address: one "#", and every part after it legal in a fragment.
+  for (const id of ids) assert.match(id, /^https:\/\/status\.persi\.dev\/#[A-Za-z0-9:\/._-]+$/, id);
   assert.ok(feed.includes('Looking &lt;b&gt;into&lt;/b&gt; it &amp; more.'));
   assert.doesNotMatch(feed, /<b>|Pages builds delayed|Monitoring error/);
   // Well formed: every tag that opens also closes, in order.
@@ -123,6 +129,9 @@ test('the stored record builds a Persi page with no old name in any label', asyn
   try { [history, stored] = [await read('history'), await read('incidents')]; } catch { return; }
   const fixed = correct({ history, incidents: stored.incidents });
   const data = siteData(SITES.persi, { ...input(), history: fixed.history, incidents: { incidents: fixed.incidents } });
-  const text = JSON.stringify([data.incidents, Object.values(data.history.days)]) + data.feed;
+  // Providers word their own incidents: only our services' records are ours to keep clean.
+  const own = new Set(data.services.services.filter((s) => s.group !== 'dependencies').map((s) => s.id));
+  const days = Object.values(data.history.days).map((day) => Object.entries(day).filter(([id]) => own.has(id)));
+  const text = JSON.stringify([data.incidents.incidents.filter((i) => i.origin !== 'upstream'), days]) + data.feed;
   assert.doesNotMatch(text.replace(/https?:\/\/[^\s"'<>)]+/g, '').replace(/"id":"[^"]+"/g, ''), /SpecWithCode|SpecWeave Studio|SpecWeave Status|formerly/);
 });

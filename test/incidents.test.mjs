@@ -99,12 +99,25 @@ test('the form starts an incident, then appends updates to it', () => {
   assert.deepEqual([parsed.serviceIds, parsed.updates[0].at, parsed.updates[0].body], [['signin', 'connect'], '2026-12-28T14:05:00.000Z', 'Looking into it.']);
 
   const existing = { [started.file]: started.text };
-  for (const incident of ['sign-in-is-failing', started.file.replace('.md', ''), 'Sign-in is failing']) {
-    const next = composeUpdate({ existing, incident, stage: 'resolved', message: 'Fixed.', now: now + 3600000 });
+  for (const incident of ['sign-in-is-failing', started.file, started.file.replace('.md', ''), 'Sign-in is failing', undefined]) {
+    const next = composeUpdate({ existing, incident, title: incident ? undefined : 'Sign-in is failing', stage: 'resolved', message: 'Fixed.', now: now + 3600000 });
     assert.equal(next.file, started.file);
     assert.deepEqual(parseIncident(next.text, next.file, KNOWN).updates.map((u) => u.stage), ['investigating', 'resolved']);
   }
-  assert.throws(() => composeUpdate({ existing, incident: 'something-else', stage: 'resolved', message: 'Fixed.', now }), /a new incident needs a title/);
+  assert.throws(() => composeUpdate({ existing, incident: 'something-else', stage: 'resolved', message: 'Fixed.', now }), /no incident file matches "something-else"/);
+  assert.throws(() => composeUpdate({ existing, stage: '', message: 'x', now }), /is not a stage/);
+
+  // The same problem three weeks later starts a new record and leaves the resolved one alone.
+  const resolved = { [started.file]: composeUpdate({ existing, incident: started.file, stage: 'resolved', message: 'Fixed.', now: now + 3600000 }).text };
+  const later = now + 21 * 86400000;
+  const again = composeUpdate({ existing: resolved, title: 'Sign-in is failing', services: 'signin', level: 'partial', stage: 'investigating', message: 'Back again.', now: later });
+  assert.equal(again.file, '2027-01-18-sign-in-is-failing.md');
+  assert.deepEqual(parseIncident(again.text, again.file, KNOWN).serviceIds, ['signin']);
+  // On the same day the name is taken, so the new record gets a number.
+  assert.equal(composeUpdate({ existing: resolved, title: 'Sign-in is failing', services: 'signin', level: 'partial', stage: 'investigating', message: 'Back.', now: now + 7200000 }).file, '2026-12-28-sign-in-is-failing-2.md');
+  // Named by its short name, the open record wins over the resolved one.
+  const both = { ...resolved, [again.file]: again.text };
+  assert.equal(composeUpdate({ existing: both, incident: 'sign-in-is-failing', stage: 'monitoring', message: 'Watching.', now: later + 60000 }).file, again.file);
   assert.throws(() => composeUpdate({ existing, title: 'x', level: 'outage', stage: 'investigating', message: ' ', now }), /write a message/);
 });
 
@@ -112,4 +125,32 @@ test('every incident file in the repository can be read and names known services
   const config = JSON.parse(await readFile(new URL('../config/services.json', import.meta.url), 'utf8'));
   const { errors } = await loadIncidents(new URL('../incidents/', import.meta.url), new Set(config.services.map((s) => s.id)));
   assert.deepEqual(errors, []);
+});
+
+test('a heading with a typo is refused instead of being read as text', () => {
+  for (const typo of ['## 2026-12-28 15:30 UTC - Resolved.', '## 2026-12-28 15:30:00 UTC - Resolved', '## 2026-12-28 15:30 UTC Resolved', '## Resolved']) {
+    assert.throws(() => parseIncident(TEXT.replace('## 2026-12-28 15:30 UTC - Resolved', typo), FILE, KNOWN), /is not an update heading/, typo);
+  }
+});
+
+test('a file that cannot be read keeps its stored copy on the page', () => {
+  const stored = parseIncident(TEXT.slice(0, TEXT.indexOf('## 2026-12-28 14:20')), FILE, KNOWN);
+  const probe = { id: 'probe:connect:1', origin: 'probe', serviceId: 'connect' };
+  assert.deepEqual(mergeWritten([probe, stored], [], [stored.id]), [probe, stored]);
+  // Fixed again: the file's version replaces the stored one.
+  const fixed = parseIncident(TEXT, FILE, KNOWN);
+  assert.deepEqual(mergeWritten([probe, stored], [fixed], [stored.id]), [probe, fixed]);
+  const folded = fold({ services: [service('signin')], previousIncidents: [stored], history: emptyHistory(), now: Date.parse('2026-12-28T14:30:00Z'), written: [], broken: [stored.id] });
+  assert.deepEqual(folded.incidents.map((i) => i.id), [stored.id]);
+});
+
+test('checks that fail while a written incident is open keep their own wording', () => {
+  const open = parseIncident(TEXT.slice(0, TEXT.indexOf('## 2026-12-28 14:45')), FILE, KNOWN);
+  let state = { history: emptyHistory(), incidents: [] };
+  for (let i = 0; i < 2; i += 1) {
+    const folded = fold({ services: [{ ...service('signin', 'major_outage'), detail: 'Sign-in page: HTTP 503' }], previousIncidents: state.incidents, history: state.history, now: Date.parse('2026-12-28T14:30:00Z') + i * 600000, written: [open] });
+    state = { history: folded.history, incidents: folded.incidents };
+    assert.equal('probeDetail' in folded.status.services[0], false);
+  }
+  assert.equal(state.incidents.find((i) => i.origin === 'probe').title, 'signin: Sign-in page: HTTP 503');
 });

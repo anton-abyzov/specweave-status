@@ -102,3 +102,20 @@ test('the plan becomes GitHub API calls, with the owner assigned to a new issue'
   ]);
   await assert.rejects(apply([{ type: 'close', number: 1 }], { repo: 'acme/status', token: 't', fetch: async () => ({ ok: false, status: 403, text: async () => 'no' }) }), /HTTP 403/);
 });
+
+test('two updates in the same minute each get a comment, and a new title reaches the issue', () => {
+  const repo = repository();
+  const step = (incidents) => { const actions = plan({ incidents, issues: repo.state, ...context }); repo.run(actions); return actions.map((a) => a.type); };
+  const at = '2026-12-29T10:00:00.000Z';
+  const incident = (updates, extra = {}) => ({ ...written(['investigating']), updates, ...extra });
+  const first = { at, stage: 'investigating', body: 'one' };
+  assert.deepEqual(step([incident([first])]), ['create']);
+  assert.deepEqual(step([incident([first, { at, stage: 'identified', body: 'two' }])]), ['comment', 'edit']);
+  assert.deepEqual(step([incident([first, { at, stage: 'identified', body: 'two' }, { at, stage: 'identified', body: 'three' }])]), ['comment', 'edit']);
+  assert.deepEqual(step([incident([first, { at, stage: 'identified', body: 'two' }, { at, stage: 'identified', body: 'three' }])]), []);
+  // Raised from partial outage to outage with no new update.
+  const raised = incident([first, { at, stage: 'identified', body: 'two' }, { at, stage: 'identified', body: 'three' }], { level: 'major_outage' });
+  assert.deepEqual(step([raised]), ['edit']);
+  assert.equal(repo.state[0].title, '[Outage] Sign-in is failing');
+  assert.deepEqual(step([raised]), []);
+});

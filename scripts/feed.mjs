@@ -3,14 +3,23 @@ const escape = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;'
 const STAGE = { investigating: 'Investigating', identified: 'Identified', monitoring: 'Monitoring', resolved: 'Resolved' };
 const MAX_ENTRIES = 50;
 
+/** A key that stays unique when two updates share a minute, and holds no "#". */
+function entryKey(seen, id, at, stage) {
+  const key = `${id}/${at}/${stage}`.replace(/#/g, '');
+  const count = (seen.get(key) ?? 0) + 1;
+  seen.set(key, count);
+  return count > 1 ? `${key}/${count}` : key;
+}
+
 /** One entry per written update; an automatic incident gets a start and an end. */
 export function feedEntries(incidents, serviceNames) {
   const entries = [];
   for (const incident of incidents) {
     if (incident.origin === 'upstream' || incident.corrected === 'monitoring-error') continue;
     const services = (incident.serviceIds ?? [incident.serviceId]).map((id) => serviceNames.get(id) ?? id).join(', ');
+    const seen = new Map();
     const add = (at, stage, body) => entries.push({
-      id: `${incident.id}#${at}`,
+      id: entryKey(seen, incident.id, at, stage),
       at,
       title: `${STAGE[stage] ?? 'Update'}: ${incident.title}`,
       body: body || (stage === 'resolved' ? 'Our checks pass again.' : 'Our checks found this problem.'),

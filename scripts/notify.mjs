@@ -14,15 +14,25 @@ const STAGES = { investigating: 'Investigating', identified: 'Identified', monit
 /** An incident that opened and closed between two runs still gets an issue, if it ended this recently. */
 const MISSED_MS = 24 * 60 * 60 * 1000;
 const marker = (id) => `<!-- incident:${id} -->`;
-const updateMarker = (at) => `<!-- update:${at} -->`;
+const updateMarker = (key) => `<!-- update:${key} -->`;
+/** Each update with a key that stays unique when two share a minute. */
+function keyed(updates) {
+  const seen = new Map();
+  return updates.map((update) => {
+    const base = `${update.at} ${update.stage}`;
+    const count = (seen.get(base) ?? 0) + 1;
+    seen.set(base, count);
+    return { ...update, key: count > 1 ? `${base} ${count}` : base };
+  });
+}
 const when = (iso) => `${new Date(iso).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 
 /** The updates of an incident; an automatic one has a start and, once over, an end. */
 function updatesOf(incident) {
-  if (incident.updates?.length) return incident.updates;
+  if (incident.updates?.length) return keyed(incident.updates);
   const updates = [{ at: incident.startedAt, stage: 'investigating', body: 'Our checks found this problem.' }];
   if (incident.resolvedAt) updates.push({ at: incident.resolvedAt, stage: 'resolved', body: 'Our checks pass again.' });
-  return updates;
+  return keyed(updates);
 }
 
 const updateText = (update) => `**${STAGES[update.stage] ?? 'Update'}**, ${when(update.at)}\n\n${update.body || ''}`.trim();
@@ -37,7 +47,7 @@ export function issueFor(incident, { serviceNames, pageUrl }) {
       `**Started:** ${when(incident.startedAt)}`,
       `**Source:** ${incident.origin === 'written' ? 'written by a maintainer' : 'found by the automatic checks'}`,
       '',
-      ...updatesOf(incident).flatMap((update) => [updateMarker(update.at), updateText(update), '']),
+      ...updatesOf(incident).flatMap((update) => [updateMarker(update.key), updateText(update), '']),
       `Live status: ${pageUrl}`,
     ].join('\n'),
   };
@@ -45,7 +55,7 @@ export function issueFor(incident, { serviceNames, pageUrl }) {
 
 /**
  * What to do so the issues match the incidents. Pure: `issues` is what the
- * repository holds now ({ number, state, body }), the result is a list of
+ * repository holds now ({ number, state, title, body }), the result is a list of
  * create, comment, edit and close steps.
  */
 export function plan({ incidents, issues, since, now, serviceNames, pageUrl }) {
@@ -66,9 +76,9 @@ export function plan({ incidents, issues, since, now, serviceNames, pageUrl }) {
       continue;
     }
     if (issue.state !== 'open') continue;
-    const fresh = updatesOf(incident).filter((update) => !issue.body.includes(updateMarker(update.at)));
+    const fresh = updatesOf(incident).filter((update) => !issue.body.includes(updateMarker(update.key)));
     for (const update of fresh) actions.push({ type: 'comment', number: issue.number, body: updateText(update) });
-    if (fresh.length || issue.body !== draft.body) actions.push({ type: 'edit', number: issue.number, ...draft });
+    if (fresh.length || issue.body !== draft.body || (issue.title !== undefined && issue.title !== draft.title)) actions.push({ type: 'edit', number: issue.number, ...draft });
     if (incident.resolvedAt) actions.push({ type: 'close', number: issue.number });
   }
   // An incident file that was removed: say so and close, so no issue stays open for ever.
@@ -117,7 +127,7 @@ async function listIssues({ repo, token, fetch = globalThis.fetch }) {
     });
     if (!response.ok) throw new Error(`listing issues: HTTP ${response.status}`);
     const batch = await response.json();
-    issues.push(...batch.filter((issue) => !issue.pull_request).map(({ number, state, body }) => ({ number, state, body: body ?? '' })));
+    issues.push(...batch.filter((issue) => !issue.pull_request).map(({ number, state, title, body }) => ({ number, state, title, body: body ?? '' })));
     if (batch.length < 100) break;
   }
   return issues;

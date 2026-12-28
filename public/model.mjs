@@ -45,6 +45,17 @@ export function rollup(levels) {
   return worst === null ? 'unknown' : LEVELS[worst];
 }
 
+/** A provider's link as an http(s) address, or the fallback: a feed never gets to put another scheme in a link. */
+export function safeUrl(value, fallback) {
+  if (typeof value !== 'string' || !value.trim()) return fallback;
+  try {
+    const url = new URL(value, fallback);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 /** Worst known level; unknown only when nothing is known. */
 export function rollupKnown(levels) {
   const known = [...levels].filter((level) => level !== 'unknown');
@@ -110,7 +121,7 @@ export function parseStatuspage(json, feed, serviceId) {
       startedAt,
       updatedAt: new Date(incident.updated_at ?? startedAt).toISOString(),
       resolvedAt: stage === 'resolved' ? new Date(incident.resolved_at ?? incident.updated_at ?? startedAt).toISOString() : null,
-      url: typeof incident.shortlink === 'string' ? incident.shortlink : feed.page,
+      url: safeUrl(incident.shortlink, feed.page),
     });
   }
   const open = incidents.filter((incident) => !incident.resolvedAt);
@@ -155,7 +166,7 @@ export function parseIncidentList(json, feed, serviceId, now) {
       startedAt,
       updatedAt: iso(incident.modified) ?? startedAt,
       resolvedAt,
-      url: typeof incident.uri === 'string' ? new URL(incident.uri, feed.page).href : feed.page,
+      url: safeUrl(incident.uri, feed.page),
     });
   }
   const open = incidents.filter((incident) => !incident.resolvedAt);
@@ -173,7 +184,7 @@ export function dayLevel(counts = {}) {
   const known = LEVELS.filter((level) => level !== 'unknown' && level !== 'pending' && (counts[level] ?? 0) > 0);
   if (!known.length) return (counts.pending ?? 0) > 0 ? 'operational' : 'unknown';
   const worst = rollup(known);
-  const total = known.reduce((sum, level) => sum + counts[level], 0);
+  const total = known.reduce((sum, level) => sum + counts[level], counts.pending ?? 0);
   if (!healthy(worst) && counts[worst] === 1 && total > 1) return rollup(['degraded', ...known.filter((l) => l !== worst)]);
   return worst;
 }
@@ -197,6 +208,7 @@ export function record(history, incidents, results, now) {
     day[result.id] = { ...entry, counts, notes };
     // Automatic incidents follow what the probes saw, not a level raised by a written incident.
     const seen = result.probeLevel ?? result.level;
+    const seenDetail = result.probeDetail ?? result.detail;
     if (!result.probed || seen === 'unknown') continue;
     const previous = streaks[result.id];
     const same = previous && healthy(previous.level) === healthy(seen);
@@ -212,7 +224,7 @@ export function record(history, incidents, results, now) {
       list.push({
         id: `probe:${result.id}:${now}`,
         serviceId: result.id,
-        title: result.detail.startsWith(`${result.name}: `) ? result.detail : `${result.name}: ${result.detail}`,
+        title: seenDetail.startsWith(`${result.name}: `) ? seenDetail : `${result.name}: ${seenDetail}`,
         level: seen,
         stage: 'investigating',
         origin: 'probe',

@@ -212,3 +212,35 @@ test('every Persi check points at a current address', async () => {
     if (/\.(exe|AppImage|deb|asc|ps1)$|latest(-linux(-arm64)?)?\.yml$/.test(check.url ?? '')) assert.ok(check.asset, check.url);
   }
 });
+
+test('a store listing that is gone answers with an empty list and is not passed', async () => {
+  const check = { id: 'app-store', name: 'App Store', kind: 'json', url: 'https://store.example/lookup', expectKey: 'results', expectNonEmpty: 'results', emptyDetail: 'Not listed', okDetail: 'Listed', soft: true };
+  const gone = await prober({ [check.url]: reply(200, { resultCount: 0, results: [] }) }).probe(check);
+  assert.deepEqual([gone.level, gone.detail], ['degraded', 'Not listed']);
+  assert.equal((await prober({ [check.url]: reply(200, { resultCount: 0, results: [] }) }).probe({ ...check, soft: false })).level, 'partial_outage');
+  const listed = await prober({ [check.url]: reply(200, { resultCount: 1, results: [{ trackId: 1 }] }) }).probe(check);
+  assert.deepEqual([listed.level, listed.detail], ['operational', 'Listed']);
+  const config = JSON.parse(await readFile(new URL('../config/services.json', import.meta.url), 'utf8'));
+  assert.equal(config.services.find((s) => s.id === 'stores').checks.find((c) => c.id === 'app-store').expectNonEmpty, 'results');
+});
+
+test('a workflow run with no date is not checked, never passed', async () => {
+  const check = { id: 'run', name: 'Daily run', kind: 'workflow', repo: 'acme/status', workflow: 'linux-install.yml' };
+  const url = 'https://api.github.com/repos/acme/status/actions/workflows/linux-install.yml/runs?status=completed&per_page=1';
+  assert.equal((await prober({ [url]: reply(200, { workflow_runs: [{ conclusion: 'success' }] }) }).probe(check)).level, 'unknown');
+});
+
+test('a provider link is an http address or the provider page, whatever the feed sends', () => {
+  const feed = { products: ['Vertex'], page: 'https://status.cloud.google.com/' };
+  const item = (uri) => ({ id: 'a', begin: '2026-12-28T01:00:00Z', severity: 'low', external_desc: 'x', affected_products: [{ title: 'Vertex AI' }], uri });
+  const url = (uri) => parseIncidentList([item(uri)], feed, 'google', NOW).incidents[0].url;
+  assert.equal(url('incidents/abc'), 'https://status.cloud.google.com/incidents/abc');
+  assert.equal(url('javascript:alert(1)'), feed.page);
+  assert.equal(url('http://[bad'), feed.page);
+  assert.equal(url(undefined), feed.page);
+});
+
+test('one failed check among pending ones is still capped at Needs attention', () => {
+  assert.equal(dayLevel({ pending: 12, major_outage: 1 }), 'degraded');
+  assert.equal(dayLevel({ pending: 12, major_outage: 2 }), 'major_outage');
+});

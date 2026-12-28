@@ -19,6 +19,7 @@ await mkdir(output, { recursive: true });
 
 const config = JSON.parse(await readFile('config/services.json', 'utf8'));
 const NOW = Date.now();
+const TODAY = Math.floor(NOW / 86400000) * 86400000;
 const iso = (ms) => new Date(ms).toISOString();
 const heading = (ms, stage) => `## ${iso(ms).slice(0, 16).replace('T', ' ')} UTC - ${stage}`;
 
@@ -30,7 +31,10 @@ let history = emptyHistory();
 let incidents = [];
 for (let day = 89; day >= 0; day -= 1) {
   for (let check = 0; check < 6; check += 1) {
-    const at = NOW - day * 86400000 - (5 - check) * 600000;
+    // Past days sit at noon UTC and today's checks never cross midnight, so the run passes at any hour.
+    const at = day > 0
+      ? TODAY + 12 * 3600000 - day * 86400000 + check * 600000
+      : Math.max(TODAY + check, NOW - (5 - check) * 60000);
     const results = config.services.map((s) => {
       let level = 'operational';
       if (s.id === 'connect' && day === 12 && check < 3) level = 'major_outage';

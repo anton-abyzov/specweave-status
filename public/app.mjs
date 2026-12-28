@@ -231,7 +231,7 @@ function render() {
         el('div', { class: 'incident-title' }, i.title, repeats > 1 ? el('span', { class: 'repeat' }, ` ×${repeats}`) : null),
         el('div', { class: 'incident-meta' },
           `${(i.serviceIds ?? [i.serviceId]).map(serviceName).join(', ')} · ${ORIGINS[i.origin] ?? ORIGINS.probe} · ${i.resolvedAt ? `Resolved ${timeLabel(i.resolvedAt)}` : `Started ${timeLabel(i.startedAt)}`}`,
-          i.url ? [' · ', el('a', { href: i.url, rel: 'noreferrer' }, 'Details')] : null),
+          /^https?:\/\//i.test(i.url ?? '') ? [' · ', el('a', { href: i.url, rel: 'noreferrer' }, 'Details')] : null),
         // Newest first: the reader wants the latest word, then how it got there.
         i.updates?.length
           ? el('ol', { class: 'updates' }, [...i.updates].reverse().map((update) =>

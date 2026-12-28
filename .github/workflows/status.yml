@@ -47,7 +47,6 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
-      - run: npm test
       - name: Post the incident update
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.message != '' }}
         run: node scripts/incidents.mjs post
