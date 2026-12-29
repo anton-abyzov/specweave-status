@@ -211,9 +211,10 @@ test('the stored record survives the id change with no lost day and no spurious 
 
   const now = Date.parse(Object.keys(history.days).sort().at(-1) + 'T23:00:00Z');
   const open = (list) => list.filter((i) => !i.resolvedAt).map((i) => i.id).sort();
+  const stillLate = fixed.incidents.some((i) => i.release === 'v1.3.46' && !i.resolvedAt);
   const services = config.services.filter((s) => s.checks && s.group === 'persi').map((s) => ({ id: s.id, name: s.name, level: 'operational', detail: 'ok', components: [], upstream: [], probed: true }))
-    // The late v1.3.46 release is still late in this round.
-    .map((s) => (['persi-install', 'downloads-windows', 'downloads-linux', 'updates'].includes(s.id) ? { ...s, level: 'degraded', detail: 'Serving v1.3.45', late: true, lateRelease: 'v1.3.46' } : s));
+    // While the stored v1.3.46 record is open, that release is still late in this round.
+    .map((s) => (stillLate && ['persi-install', 'downloads-windows', 'downloads-linux', 'updates'].includes(s.id) ? { ...s, level: 'degraded', detail: 'Serving v1.3.45', late: true, lateRelease: 'v1.3.46' } : s));
   const folded = fold({ services, previousIncidents: fixed.incidents, history: fixed.history, now });
   assert.deepEqual(open(folded.incidents), open(fixed.incidents));
   // A round may drop records that have aged out of the window, and adds none.
