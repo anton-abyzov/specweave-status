@@ -210,12 +210,12 @@ test('the stored record survives the id change with no lost day and no spurious 
   for (const id of ['persi-home', 'persi-download', 'persi-install', 'connect', 'signin', 'downloads-windows', 'downloads-linux', 'updates']) assert.equal(total(fixed.history, [id]), total(history, [id]), id);
 
   const now = Date.parse(Object.keys(history.days).sort().at(-1) + 'T23:00:00Z');
-  const open = (list) => list.filter((i) => !i.resolvedAt).map((i) => i.id).sort();
-  const services = config.services.filter((s) => s.checks && s.group === 'persi').map((s) => ({ id: s.id, name: s.name, level: 'operational', detail: 'ok', components: [], upstream: [], probed: true }))
-    // The late v1.3.46 release is still late in this round.
-    .map((s) => (['persi-install', 'downloads-windows', 'downloads-linux', 'updates'].includes(s.id) ? { ...s, level: 'degraded', detail: 'Serving v1.3.45', late: true, lateRelease: 'v1.3.46' } : s));
+  // The stored data is live: records may be open, late or one good check from closing. A round
+  // in which everything is up may close or drop them, but must not open any.
+  const services = config.services.filter((s) => s.checks && s.group === 'persi').map((s) => ({ id: s.id, name: s.name, level: 'operational', detail: 'ok', components: [], upstream: [], probed: true }));
   const folded = fold({ services, previousIncidents: fixed.incidents, history: fixed.history, now });
-  assert.deepEqual(open(folded.incidents), open(fixed.incidents));
+  const openIds = new Set(fixed.incidents.filter((i) => !i.resolvedAt).map((i) => i.id));
+  assert.deepEqual(folded.incidents.filter((i) => !i.resolvedAt && !openIds.has(i.id)), []);
   // A round may drop records that have aged out of the window, and adds none.
   assert.ok(folded.incidents.length <= fixed.incidents.length);
   assert.ok(folded.incidents.every((i) => fixed.incidents.some((f) => f.id === i.id)));
