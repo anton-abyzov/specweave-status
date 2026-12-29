@@ -1,20 +1,20 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-29T17:53:22.887Z",
+  "generatedAt": "2026-12-29T18:08:33.921Z",
   "level": "degraded",
   "services": [
     {
       "id": "persi-home",
       "name": "Website",
       "level": "operational",
-      "detail": "Responding in 279 ms",
+      "detail": "Responding in 413 ms",
       "components": [
         {
           "id": "public",
           "name": "Home page",
           "level": "operational",
-          "detail": "Responding in 279 ms",
-          "ms": 279
+          "detail": "Responding in 413 ms",
+          "ms": 413
         }
       ]
     },
@@ -22,14 +22,14 @@
       "id": "persi-docs",
       "name": "Documentation",
       "level": "operational",
-      "detail": "Responding in 182 ms",
+      "detail": "Responding in 215 ms",
       "components": [
         {
           "id": "public",
           "name": "Documentation",
           "level": "operational",
-          "detail": "Responding in 182 ms",
-          "ms": 182
+          "detail": "Responding in 215 ms",
+          "ms": 215
         }
       ]
     },
@@ -37,50 +37,50 @@
       "id": "persi-download",
       "name": "Download page",
       "level": "operational",
-      "detail": "Responding in 154 ms",
+      "detail": "Responding in 197 ms",
       "components": [
         {
           "id": "public",
           "name": "Download page",
           "level": "operational",
-          "detail": "Responding in 154 ms",
-          "ms": 154
+          "detail": "Responding in 197 ms",
+          "ms": 197
         }
       ]
     },
     {
       "id": "persi-install",
       "name": "Install scripts",
-      "level": "operational",
-      "detail": "All 4 checks passing",
+      "level": "pending",
+      "detail": "Release signature (SHA256SUMS.asc): Not attached yet: v1.3.53 was published 4 min ago",
       "components": [
         {
           "id": "public",
           "name": "Install script",
           "level": "operational",
-          "detail": "Responding in 151 ms",
-          "ms": 151
+          "detail": "Responding in 192 ms",
+          "ms": 192
         },
         {
           "id": "server",
           "name": "Linux server installer",
           "level": "operational",
-          "detail": "Responding in 1309 ms",
-          "ms": 1309
+          "detail": "Responding in 786 ms",
+          "ms": 786
         },
         {
           "id": "signature",
           "name": "Release signature (SHA256SUMS.asc)",
-          "level": "operational",
-          "detail": "Responding in 1036 ms",
-          "ms": 1036
+          "level": "pending",
+          "detail": "Not attached yet: v1.3.53 was published 4 min ago",
+          "ms": null
         },
         {
           "id": "powershell",
           "name": "Windows installer script (install.ps1)",
-          "level": "operational",
-          "detail": "Responding in 1317 ms",
-          "ms": 1317
+          "level": "pending",
+          "detail": "Not attached yet: v1.3.53 was published 4 min ago",
+          "ms": null
         }
       ]
     },
@@ -94,15 +94,15 @@
           "id": "relay",
           "name": "Relay",
           "level": "operational",
-          "detail": "Responding in 1083 ms",
-          "ms": 1083
+          "detail": "Responding in 1504 ms",
+          "ms": 1504
         },
         {
           "id": "discovery",
           "name": "Sign-in discovery document",
           "level": "operational",
           "detail": "Published",
-          "ms": 1089
+          "ms": 1459
         }
       ]
     },
@@ -117,14 +117,14 @@
           "name": "Sign-in service",
           "level": "operational",
           "detail": "Google and Apple sign-in available",
-          "ms": 1090
+          "ms": 566
         },
         {
           "id": "return",
           "name": "Sign-in return page",
           "level": "operational",
-          "detail": "Responding in 360 ms",
-          "ms": 360
+          "detail": "Responding in 428 ms",
+          "ms": 428
         }
       ]
     },
@@ -138,80 +138,80 @@
           "id": "release",
           "name": "Latest release",
           "level": "operational",
-          "detail": "v1.3.52, published December 29, 2026",
-          "ms": 429
+          "detail": "v1.3.53, published December 29, 2026",
+          "ms": 514
         },
         {
           "id": "dmg",
           "name": "macOS installer (Apple silicon)",
           "level": "operational",
           "detail": "Download available",
-          "ms": 1203
+          "ms": 831
         },
         {
           "id": "dmg-link",
           "name": "Download link on persi.dev",
           "level": "operational",
           "detail": "Download available",
-          "ms": 1204
+          "ms": 771
         }
       ]
     },
     {
       "id": "downloads-windows",
       "name": "Windows download",
-      "level": "operational",
-      "detail": "All 2 checks passing",
+      "level": "pending",
+      "detail": "Windows installer (x64): Not attached yet: v1.3.53 was published 4 min ago",
       "components": [
         {
           "id": "x64",
           "name": "Windows installer (x64)",
-          "level": "operational",
-          "detail": "Download available",
-          "ms": 1222
+          "level": "pending",
+          "detail": "Not attached yet: v1.3.53 was published 4 min ago",
+          "ms": null
         },
         {
           "id": "arm64",
           "name": "Windows installer (Arm)",
-          "level": "operational",
-          "detail": "Download available",
-          "ms": 1025
+          "level": "pending",
+          "detail": "Not attached yet: v1.3.53 was published 4 min ago",
+          "ms": null
         }
       ]
     },
     {
       "id": "downloads-linux",
       "name": "Linux download",
-      "level": "operational",
-      "detail": "All 4 checks passing",
+      "level": "pending",
+      "detail": "AppImage (x64): Not attached yet: v1.3.53 was published 4 min ago",
       "components": [
         {
           "id": "appimage-x64",
           "name": "AppImage (x64)",
-          "level": "operational",
-          "detail": "Download available",
-          "ms": 1939
+          "level": "pending",
+          "detail": "Not attached yet: v1.3.53 was published 4 min ago",
+          "ms": null
         },
         {
           "id": "appimage-arm64",
           "name": "AppImage (Arm)",
-          "level": "operational",
-          "detail": "Download available",
-          "ms": 1231
+          "level": "pending",
+          "detail": "Not attached yet: v1.3.53 was published 4 min ago",
+          "ms": null
         },
         {
           "id": "deb-x64",
           "name": "deb package (amd64)",
-          "level": "operational",
-          "detail": "Download available",
-          "ms": 1414
+          "level": "pending",
+          "detail": "Not attached yet: v1.3.53 was published 4 min ago",
+          "ms": null
         },
         {
           "id": "deb-arm64",
           "name": "deb package (arm64)",
-          "level": "operational",
-          "detail": "Download available",
-          "ms": 1908
+          "level": "pending",
+          "detail": "Not attached yet: v1.3.53 was published 4 min ago",
+          "ms": null
         }
       ]
     },
@@ -219,57 +219,57 @@
       "id": "linux-install",
       "name": "Linux install",
       "level": "operational",
-      "detail": "Passed 12 hr ago",
+      "detail": "Passed 13 hr ago",
       "components": [
         {
           "id": "daily",
           "name": "Daily install check",
           "level": "operational",
-          "detail": "Passed 12 hr ago",
-          "ms": 1086
+          "detail": "Passed 13 hr ago",
+          "ms": 561
         }
       ]
     },
     {
       "id": "updates",
       "name": "Update feeds",
-      "level": "operational",
-      "detail": "All 5 checks passing",
+      "level": "pending",
+      "detail": "Windows update feed: Not attached yet: v1.3.53 was published 4 min ago",
       "components": [
         {
           "id": "mac-feed",
           "name": "macOS update feed",
           "level": "operational",
-          "detail": "Responding in 1185 ms",
-          "ms": 1185
+          "detail": "Responding in 910 ms",
+          "ms": 910
         },
         {
           "id": "windows-feed",
           "name": "Windows update feed",
-          "level": "operational",
-          "detail": "Responding in 1129 ms",
-          "ms": 1129
+          "level": "pending",
+          "detail": "Not attached yet: v1.3.53 was published 4 min ago",
+          "ms": null
         },
         {
           "id": "linux-feed",
           "name": "Linux update feed (x64)",
-          "level": "operational",
-          "detail": "Responding in 1105 ms",
-          "ms": 1105
+          "level": "pending",
+          "detail": "Not attached yet: v1.3.53 was published 4 min ago",
+          "ms": null
         },
         {
           "id": "linux-arm64-feed",
           "name": "Linux update feed (Arm)",
-          "level": "operational",
-          "detail": "Responding in 1091 ms",
-          "ms": 1091
+          "level": "pending",
+          "detail": "Not attached yet: v1.3.53 was published 4 min ago",
+          "ms": null
         },
         {
           "id": "service-feed",
           "name": "Service update manifest",
           "level": "operational",
-          "detail": "Version 1.3.52",
-          "ms": 1304
+          "detail": "Version 1.3.53",
+          "ms": 773
         }
       ]
     },
@@ -284,7 +284,7 @@
           "name": "Latest version published",
           "level": "operational",
           "detail": "persi@1.3.52",
-          "ms": 251
+          "ms": 358
         }
       ]
     },
@@ -299,7 +299,7 @@
           "name": "Model manifest",
           "level": "operational",
           "detail": "Published",
-          "ms": 255
+          "ms": 327
         }
       ]
     },
@@ -314,21 +314,21 @@
           "name": "App Store",
           "level": "operational",
           "detail": "Listed",
-          "ms": 388
+          "ms": 359
         },
         {
           "id": "google-play",
           "name": "Google Play",
           "level": "operational",
-          "detail": "Responding in 307 ms",
-          "ms": 307
+          "detail": "Responding in 455 ms",
+          "ms": 455
         },
         {
           "id": "chrome",
           "name": "Chrome Web Store",
           "level": "operational",
-          "detail": "Responding in 1107 ms",
-          "ms": 1107
+          "detail": "Responding in 893 ms",
+          "ms": 893
         }
       ]
     },
@@ -342,22 +342,22 @@
           "id": "public",
           "name": "Home page redirect",
           "level": "operational",
-          "detail": "Responding in 1089 ms",
-          "ms": 1089
+          "detail": "Responding in 426 ms",
+          "ms": 426
         },
         {
           "id": "download",
           "name": "Download page redirect",
           "level": "operational",
-          "detail": "Responding in 1086 ms",
-          "ms": 1086
+          "detail": "Responding in 459 ms",
+          "ms": 459
         },
         {
           "id": "phone",
           "name": "Phone link",
           "level": "operational",
-          "detail": "Responding in 1179 ms",
-          "ms": 1179
+          "detail": "Responding in 994 ms",
+          "ms": 994
         }
       ]
     },
@@ -365,14 +365,14 @@
       "id": "vskill-platform",
       "name": "verified-skill.com",
       "level": "operational",
-      "detail": "Responding in 2066 ms",
+      "detail": "Responding in 2017 ms",
       "components": [
         {
           "id": "home",
           "name": "Home page",
           "level": "operational",
-          "detail": "Responding in 2066 ms",
-          "ms": 2066
+          "detail": "Responding in 2017 ms",
+          "ms": 2017
         }
       ]
     },
@@ -386,15 +386,15 @@
           "id": "skills",
           "name": "Skill listing",
           "level": "operational",
-          "detail": "Responding in 1727 ms",
-          "ms": 1727
+          "detail": "Responding in 1677 ms",
+          "ms": 1677
         },
         {
           "id": "stats",
           "name": "Catalog stats",
           "level": "operational",
-          "detail": "Responding in 1787 ms",
-          "ms": 1787
+          "detail": "Responding in 2720 ms",
+          "ms": 2720
         }
       ]
     },
@@ -408,15 +408,15 @@
           "id": "lookup",
           "name": "Skill lookup",
           "level": "operational",
-          "detail": "Responding in 1724 ms",
-          "ms": 1724
+          "detail": "Responding in 2065 ms",
+          "ms": 2065
         },
         {
           "id": "search",
           "name": "Search",
           "level": "operational",
-          "detail": "Responding in 2908 ms",
-          "ms": 2908
+          "detail": "Responding in 4048 ms",
+          "ms": 4048
         }
       ]
     },
@@ -431,7 +431,7 @@
           "name": "Workers",
           "level": "degraded",
           "detail": "2 of 3 running",
-          "ms": 177
+          "ms": 70
         }
       ]
     },
@@ -445,22 +445,22 @@
           "id": "home",
           "name": "Home page",
           "level": "operational",
-          "detail": "Responding in 1083 ms",
-          "ms": 1083
+          "detail": "Responding in 498 ms",
+          "ms": 498
         },
         {
           "id": "docs",
           "name": "Documentation",
           "level": "operational",
-          "detail": "Responding in 1081 ms",
-          "ms": 1081
+          "detail": "Responding in 576 ms",
+          "ms": 576
         },
         {
           "id": "studio",
           "name": "Persi page",
           "level": "operational",
-          "detail": "Responding in 1103 ms",
-          "ms": 1103
+          "detail": "Responding in 461 ms",
+          "ms": 461
         }
       ]
     },
@@ -475,7 +475,7 @@
           "name": "Latest version published",
           "level": "operational",
           "detail": "specweave@3.2.14",
-          "ms": 412
+          "ms": 481
         }
       ]
     },
@@ -490,7 +490,7 @@
           "name": "Marketplace manifest",
           "level": "operational",
           "detail": "Version 3.2.14",
-          "ms": 1077
+          "ms": 548
         }
       ]
     },
