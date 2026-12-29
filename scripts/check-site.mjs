@@ -4,13 +4,13 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { isLevel } from '../public/model.mjs';
 
 const SCRIPTS = ['app.mjs', 'model.mjs', '.github/notify.mjs'];
 const PARTS = [...SCRIPTS, '.github/workflows/pages.yml', '.nojekyll', 'README.md', 'assets/persi.svg', 'feed.xml', 'history.json', 'incidents.json', 'index.html', 'services.json', 'status.json', 'style.css'];
 const PAGE = ['<title>Persi Status</title>', 'data-base=""', 'src="app.mjs"', 'href="style.css"', 'href="feed.xml"', 'src="assets/persi.svg"'];
-const LEVELS = new Set(['operational', 'degraded', 'major_outage', 'maintenance', 'pending', 'unknown']);
 const GROUPS = new Set(['persi', 'dependencies']);
-const OLD_NAMES = /SpecWithCode|SpecWeave Studio|SpecWeave Status|formerly/;
+const OLD_NAMES = /SpecWithCode|SpecWeave Studio|SpecWeave Status|formerly/i;
 const isDate = (value) => typeof value === 'string' && !Number.isNaN(Date.parse(value));
 
 /** Whether every tag closes in order. Enough to catch a cut-off or hand-damaged feed. */
@@ -24,7 +24,7 @@ function balanced(xml) {
 
 /** What is wrong with a site, one line per fault. `read` returns a file's text, or null when it is missing. */
 export function siteProblems(read) {
-  const problems = PARTS.filter((name) => read(name) === null).map((name) => `${name} is missing`);
+  const problems = PARTS.filter((name) => (name === '.nojekyll' ? read(name) === null : !read(name))).map((name) => `${name} is missing or empty`);
   const need = (ok, text) => { if (!ok) problems.push(text); };
   const json = (name) => {
     try { return JSON.parse(read(name)) ?? {}; } catch { problems.push(`${name} is not JSON`); return {}; }
@@ -35,30 +35,35 @@ export function siteProblems(read) {
   need(isDate(status.generatedAt), 'status.json: generatedAt is not a date');
   need(status.staleAfterSeconds > 0, 'status.json: staleAfterSeconds is not positive');
   need(status.page === 'https://status.persi.dev/', 'status.json: wrong page');
-  need(LEVELS.has(status.level), 'status.json: unknown level');
+  need(isLevel(status.level), 'status.json: unknown level');
   need(Array.isArray(status.incidents), 'status.json: incidents is not a list');
   const rows = Array.isArray(status.services) ? status.services : [];
   need(rows.some((row) => row?.group === 'persi'), 'status.json: no Persi service');
-  need(rows.every((row) => row?.id && row.name && GROUPS.has(row.group) && LEVELS.has(row.level) && typeof row.detail === 'string'), 'status.json: a service lacks its id, name, group, level or detail');
+  need(rows.every((row) => row?.id && row.name && GROUPS.has(row.group) && isLevel(row.level) && typeof row.detail === 'string'), 'status.json: a service lacks its id, name, group, level or detail');
 
   const services = json('services.json');
   const listed = Array.isArray(services.services) ? services.services : [];
-  need(listed.length > 0 && [...(services.groups ?? []).map((g) => g.id), ...listed.map((s) => s.group)].every((id) => GROUPS.has(id)), 'services.json: empty, or a group that is not ours');
-  need(rows.every((row) => listed.some((s) => s.id === row?.id)), 'services.json: a service of status.json is not listed');
+  const groups = Array.isArray(services.groups) ? services.groups : [];
+  need(groups.some((g) => g?.id === 'persi') && [...groups.map((g) => g?.id), ...listed.map((s) => s?.group)].every((id) => GROUPS.has(id)), 'services.json: no Persi group, or a group that is not ours');
+  need(rows.every((row) => listed.some((s) => s?.id === row?.id)), 'services.json: a service of status.json is not listed');
   need(Object.keys(json('history.json').days ?? {}).length > 0, 'history.json: no days');
   need(Array.isArray(json('incidents.json').incidents), 'incidents.json: incidents is not a list');
 
   const feed = read('feed.xml') ?? '';
   need(feed.includes('<feed xmlns="http://www.w3.org/2005/Atom">') && balanced(feed), 'feed.xml: not a complete Atom feed');
 
+  const workflow = read('.github/workflows/pages.yml') ?? '';
+  need(workflow.includes('actions/deploy-pages@') && workflow.includes('.github/notify.mjs'), '.github/workflows/pages.yml: does not publish and notify');
+
   const page = read('index.html') ?? '';
   for (const part of PAGE) need(page.includes(part), `index.html: no ${part}`);
   need(!page.includes('{{'), 'index.html: a template value was not filled in');
 
-  // Addresses may keep an old name, and a provider writes its own incident titles.
-  const own = (list) => (Array.isArray(list) ? list : []).filter((i) => i?.origin !== 'upstream');
-  const words = JSON.stringify([rows, own(status.incidents), own(json('incidents.json').incidents)]) + feed + page;
-  need(!OLD_NAMES.test(words.replace(/https?:\/\/[^\s"'<>)]+/g, '')), 'an old product name is visible');
+  // Addresses, web hosts and app ids may keep an old name, and a provider writes its own incident titles.
+  const own = (list) => (Array.isArray(list) ? list : []).filter((i) => i?.origin !== 'upstream' && i?.group !== 'dependencies');
+  const labels = [groups.map((g) => [g?.name, g?.description]), own(listed).map((s) => [s?.name, s?.description, s?.usedBy, (s?.checks ?? []).map((c) => c?.name)])];
+  const words = JSON.stringify([own(rows), own(status.incidents), own(json('incidents.json').incidents), labels]) + feed + page;
+  need(!OLD_NAMES.test(words.replace(/https?:\/\/[^\s"'<>)]+|specwithcode\.com/g, '')), 'an old product name is visible');
   return [...new Set(problems)];
 }
 
